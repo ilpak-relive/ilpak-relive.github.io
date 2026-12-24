@@ -1,12 +1,14 @@
-// Builds the static site into dist/ from content/*.json and src/ (design D2).
+// Builds the static site into dist/ from content/ and src/ (design D2).
 //   node tools/build.mjs [--program <path>] [--out <dir>]
 
+import { createHash } from "node:crypto";
 import { readFile, writeFile, copyFile, mkdir, rm } from "node:fs/promises";
 import { resolve, join, dirname, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { validateEvent, validateProgram } from "../src/validate.mjs";
-import { renderMain, renderLineup, renderTimetable } from "../src/render.mjs";
+import { renderMain, renderLineup, renderTimetable, renderRewind } from "../src/render.mjs";
+import { isDeckFile } from "../src/rewind.mjs";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -14,6 +16,7 @@ const PAGES = [
   { file: "index.html", root: "", path: "", render: renderMain },
   { file: "lineup/index.html", root: "../", path: "lineup/", render: renderLineup },
   { file: "timetable/index.html", root: "../", path: "timetable/", render: renderTimetable },
+  { file: "rewind/index.html", root: "../", path: "rewind/", render: renderRewind },
 ];
 
 const SVGS = {
@@ -71,6 +74,27 @@ export async function loadContent({ eventPath, programPath }) {
   return { event, program };
 }
 
+/** Reads the encrypted deck (add-rewind-page D7); throws ProgramError when it is missing or not encrypted. */
+async function loadDeck(path) {
+  let bytes;
+  try {
+    bytes = await readFile(path);
+  } catch (err) {
+    if (err.code !== "ENOENT") throw new ProgramError([`rewind.bin: cannot read ${path} (${err.message})`]);
+    throw new ProgramError([
+      `rewind.bin: file not found at ${path} (create it with node tools/encrypt-rewind.mjs <deck.html>)`,
+    ]);
+  }
+  if (!isDeckFile(bytes)) throw new ProgramError(["rewind.bin: not an encrypted deck file"]);
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  return { bytes, sha256, name: `deck-${sha256.slice(0, 12)}.bin` };
+}
+
+/** Throws when a script would end its inline <script> element early. */
+export function assertInlineScript(source) {
+  if (/<\/script/i.test(source)) throw new Error("src/rewind.mjs: must not contain a closing script tag");
+}
+
 /** Throws unless out is a folder build() may delete: not the repository, a parent of it, or a source folder. */
 export function assertSafeOutDir(out, root = ROOT) {
   // From out, the repository is reached by going up ("..") unless out is the repository or a parent of it.
@@ -87,19 +111,23 @@ const trimmed = (item) =>
   Object.fromEntries(Object.entries(item).map(([k, v]) => [k, typeof v === "string" ? v.trim() : v]));
 
 /**
- * Validates content, then replaces outDir with the three pages and their assets.
+ * Validates content, then replaces outDir with the pages, their assets and the encrypted deck.
  * Relative paths resolve against the repository root.
  * @returns {Promise<{ pages: string[] }>}
  */
 export async function build({
   eventPath = "content/event.json",
   programPath = "content/program.json",
+  rewindPath = "content/rewind.bin",
   outDir = "dist",
 } = {}) {
   const { event, program } = await loadContent({
     eventPath: resolve(ROOT, eventPath),
     programPath: resolve(ROOT, programPath),
   });
+  const deck = await loadDeck(resolve(ROOT, rewindPath));
+  const rewindScript = (await readFile(join(ROOT, "src/rewind.mjs"), "utf8")).trim();
+  assertInlineScript(rewindScript);
   const out = resolve(ROOT, outDir);
   assertSafeOutDir(out);
 
@@ -118,6 +146,9 @@ export async function build({
     lineupLocked: lineup.length === 0,
     timetableLocked: timetable.length === 0,
     svgs,
+    rewindScript,
+    deckFile: deck.name,
+    deckSha256: deck.sha256,
   };
 
   await rm(out, { recursive: true, force: true });
@@ -131,6 +162,7 @@ export async function build({
     await mkdir(dirname(target), { recursive: true });
     await copyFile(join(ROOT, from), target);
   }
+  await writeFile(join(out, "rewind", deck.name), deck.bytes);
   return { pages: PAGES.map((p) => p.file) };
 }
 

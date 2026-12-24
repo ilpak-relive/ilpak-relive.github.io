@@ -1,9 +1,11 @@
 // Shared helpers for the node:test suites. Not a test file itself (no .test. in the name).
 
-import { readFile, mkdtemp, rm } from "node:fs/promises";
+import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { encryptDeck } from "../src/rewind.mjs";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const repoPath = (...parts) => join(ROOT, ...parts);
@@ -57,6 +59,11 @@ export const TITLES = {
   timetable: "TIMETABLE // ILPAK Re:LIVE 2026",
 };
 export const PAGE_PATHS = { main: "", lineup: "lineup/", timetable: "timetable/" };
+
+// add-rewind-page D11: a made-up deck stands in for content/rewind.bin, so tests run without that file.
+export const DECK_PASSWORD = "Copper otter 7 lamp-post";
+export const DECK_TEXT = "MADE-UP DECK 지어낸 자료";
+export const DECK_HTML = `<!DOCTYPE html>\n<html lang="ko"><body><p>${DECK_TEXT}</p></body></html>\n`;
 
 /** A session time range such as "19:00–19:30" (en dash) anywhere in a text. */
 export const TIME_RANGE = /\d{2}:\d{2}–/;
@@ -177,12 +184,15 @@ export function metaContent(html, attr, name) {
 export async function buildInto(build, { eventPath, programPath }) {
   const dir = await mkdtemp(join(tmpdir(), "ilpak-site-"));
   const outDir = join(dir, "dist");
-  await build({ eventPath, programPath, outDir });
+  const rewindPath = join(dir, "deck.bin");
+  await writeFile(rewindPath, await encryptDeck(new TextEncoder().encode(DECK_HTML), DECK_PASSWORD));
+  await build({ eventPath, programPath, rewindPath, outDir });
   const read = (p) => readFile(join(outDir, p), "utf8");
   const pages = {
     main: await read("index.html"),
     lineup: await read("lineup/index.html"),
     timetable: await read("timetable/index.html"),
+    rewind: await read("rewind/index.html"),
   };
   return { outDir, pages, read, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }

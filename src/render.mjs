@@ -1,6 +1,7 @@
 // Page templates for the event site (design D1, D3, D5–D8, D10–D12).
 // Each render* function takes ctx = { root, pageUrl, siteUrl, stages, lineup, timetable,
 // lineupLocked, timetableLocked, svgs } and returns a whole HTML document as a string.
+// renderRewind also takes rewindScript, deckFile and deckSha256.
 // Fixed copy lives here as constants; everything that comes from content/ goes through escapeHtml.
 
 const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -387,4 +388,33 @@ ${osWindow({
   const body = `${pageHead("TIMETABLE", EVENT_LINE)}
 ${main}`;
   return page(ctx, { key: "timetable", title: `TIMETABLE // ${EVENT_NAME}`, body });
+}
+
+// ------------------------------------------------------------------ password page (add-rewind-page D8)
+
+/** Stands apart from the event pages: no navigation, header or footer. */
+export function renderRewind(ctx) {
+  const deck = `data-deck="${escapeHtml(ctx.deckFile)}" data-sha256="${escapeHtml(ctx.deckSha256)}"`;
+  const body = `<h1 class="lock-mark">[???]</h1>
+<form class="gate-form" ${deck}>
+<label class="lock-label" for="gate-password">ENTER PASSWORD</label>
+<input class="gate-input" id="gate-password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false">
+<button class="gate-button" type="submit">OPEN</button>
+<p class="gate-status" role="status"></p>
+</form>
+<noscript><p class="gate-status">JAVASCRIPT IS REQUIRED</p></noscript>`;
+  return `<!DOCTYPE html>
+<html lang="en">
+${head(ctx, `REWIND // ${EVENT_NAME}`)}
+<body class="page page-gate">
+${backdrop(ctx)}
+<main class="gate">
+${osWindow({ className: "window-lock", title: "REWIND.EXE", body, bodyClass: "window-body window-body-center" })}
+</main>
+<script type="module">
+${ctx.rewindScript}
+</script>
+</body>
+</html>
+`;
 }

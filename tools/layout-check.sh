@@ -1,5 +1,5 @@
 #!/bin/sh
-# Local-only layout check (design D14): no horizontal scroll at 360/390/900/1024/1280px on the three pages,
+# Local-only layout check (design D14): no horizontal scroll at 360/390/900/1024/1280px on the four pages,
 # and the main page date/time/venue at 16px or more at 360px. Build first: node tools/build.mjs
 # With Galmuri7 loaded, the main page date fits on one line at every width (replace-logo-and-title-font D8).
 # Also the animated backdrop (animate-backdrop D8): at 1280px the floor rows loop without a seam, and

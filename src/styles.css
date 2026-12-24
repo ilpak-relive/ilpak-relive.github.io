@@ -1324,6 +1324,80 @@ a.window .lock-label {
   }
 }
 
+/* ------------------------------------------------------------------ password page */
+
+/* One lock window in the middle of the screen. */
+.gate {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 390px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: var(--gutter-lg) var(--page-margin);
+}
+
+.gate-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gutter-sm);
+  width: 100%;
+  margin-top: var(--gutter-md);
+}
+
+/* 16px text: iOS zooms in on a field with smaller text. */
+.gate-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--gutter-sm);
+  border: 1px solid var(--outline);
+  border-radius: 0;
+  background-color: var(--surface);
+  color: var(--on-surface);
+  font-family: var(--font-ui);
+  font-size: 16px;
+}
+
+.gate-button {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--primary);
+  border-radius: 0;
+  background-color: var(--primary);
+  color: var(--on-primary);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+}
+
+.gate-button:disabled {
+  border-color: var(--outline-variant);
+  background-color: var(--surface-container-high);
+  color: var(--on-surface-variant);
+  cursor: default;
+}
+
+.gate-input:focus-visible,
+.gate-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Two lines are always kept free, so the window does not grow when a message appears. */
+.gate-status {
+  min-height: 32px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 1.5px;
+}
+
 /* ------------------------------------------------------------------ desktop (Stitch split_layout) */
 
 @media (min-width: 900px) {
