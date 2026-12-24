@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { build } from "../tools/build.mjs";
-import { repoPath, buildInto, GUIDE_COPY, STAGE_LABELS, TIME_RANGE, pageText, innerOf } from "./helpers.mjs";
+import { repoPath, buildInto, filesUnder, GUIDE_COPY, STAGE_LABELS, TIME_RANGE, pageText, innerOf } from "./helpers.mjs";
 
 const fixture = (name) => repoPath("tests/fixtures", name);
 const PAGES = ["main", "lineup", "timetable"];
@@ -215,6 +215,7 @@ describe("lineup photos on the page (publish-lineup D4, D5)", () => {
     const files = (await readdir(state.outDir, { recursive: true })).map(String);
     assert.deepEqual(files.filter((f) => /\.jpe?g$|photos/i.test(f)), []);
     for (const page of ["main", "timetable"]) assert.ok(!state.pages[page].includes("data:image"), page);
+    for (const page of PAGES) assert.ok(!state.locked[page].includes("data:image"), `locked ${page}`);
   });
 });
 
@@ -222,11 +223,10 @@ describe("no photo while the lineup is locked (publish-lineup D4)", () => {
   const site = useSite("program-locked.json");
 
   test("no built file holds an image from the lineup", async () => {
-    for (const entry of await readdir(site.outDir, { recursive: true, withFileTypes: true })) {
-      if (!entry.isFile()) continue;
-      const body = await readFile(join(entry.parentPath, entry.name), "latin1");
-      assert.ok(!body.includes("data:image"), entry.name);
-      assert.ok(!body.startsWith("\xff\xd8\xff"), entry.name);
+    for (const file of [...(await filesUnder(site.outDir)), ...(await filesUnder(site.openDir))]) {
+      const body = await readFile(file, "latin1");
+      assert.ok(!body.includes("data:image"), file);
+      assert.ok(!body.startsWith("\xff\xd8\xff"), file);
     }
   });
 });

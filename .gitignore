@@ -1,4 +1,5 @@
 dist/
+dist-layout/
 .DS_Store
 design/stitch/export/*
 !design/stitch/export/ilpak_re_live_2026_design_system.md

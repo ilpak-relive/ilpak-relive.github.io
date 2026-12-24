@@ -4,7 +4,7 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve, relative, sep } from "node:path";
 
@@ -14,6 +14,7 @@ import * as render from "../src/render.mjs";
 import {
   repoPath,
   buildInto,
+  filesUnder,
   GUIDE_COPY,
   NAV,
   TIME_VENUE,
@@ -49,15 +50,13 @@ after(() => site.cleanup());
 const PAGES = Object.keys(TITLES);
 const text = Object.fromEntries(PAGES.map((p) => [p, pageText(site.pages[p])]));
 
-async function filesUnder(dir) {
-  const out = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...(await filesUnder(full)));
-    else out.push(full);
-  }
-  return out;
-}
+/** [name, html] of each event page opened, then of each as deployed behind the password (lock-event-site D6). */
+const OPEN_AND_LOCKED = [
+  ...PAGES.map((page) => ({ page, name: page, html: site.pages[page] })),
+  ...PAGES.map((page) => ({ page, name: `locked ${page}`, html: site.locked[page] })),
+];
+/** Every deployed file, and every file of the copy with the event pages opened. */
+const deployedAndOpenedFiles = async () => [...(await filesUnder(site.outDir)), ...(await filesUnder(site.openDir))];
 
 const PAGE_FILES = { main: "index.html", lineup: "lineup/index.html", timetable: "timetable/index.html" };
 
@@ -286,16 +285,15 @@ test("all pages: footer copy", () => {
 });
 
 test("all pages: titles and Open Graph tags", () => {
-  for (const page of PAGES) {
-    const html = site.pages[page];
+  for (const { page, name, html } of OPEN_AND_LOCKED) {
     const title = pageText(innerOf(html, "<title>", "title"));
-    assert.equal(title, TITLES[page]);
-    assert.equal(metaContent(html, "property", "og:title"), title);
-    assert.equal(metaContent(html, "property", "og:description"), OG_DESCRIPTION);
-    assert.equal(metaContent(html, "property", "og:type"), "website");
-    assert.equal(metaContent(html, "property", "og:url"), event.siteUrl + PAGE_PATHS[page]);
+    assert.equal(title, TITLES[page], name);
+    assert.equal(metaContent(html, "property", "og:title"), title, name);
+    assert.equal(metaContent(html, "property", "og:description"), OG_DESCRIPTION, name);
+    assert.equal(metaContent(html, "property", "og:type"), "website", name);
+    assert.equal(metaContent(html, "property", "og:url"), event.siteUrl + PAGE_PATHS[page], name);
     const image = metaContent(html, "property", "og:image");
-    assert.equal(image, `${event.siteUrl}assets/og-image.png`);
+    assert.equal(image, `${event.siteUrl}assets/og-image.png`, name);
     assert.match(image, /^https:\/\/.*\.png$/);
   }
 });
@@ -309,20 +307,19 @@ test("all pages: public address is https://ilpak-relive.github.io/", () => {
     lineup: "https://ilpak-relive.github.io/lineup/",
     timetable: "https://ilpak-relive.github.io/timetable/",
   };
-  for (const page of ["main", "lineup", "timetable"]) {
-    const html = site.pages[page];
-    assert.equal(metaContent(html, "property", "og:url"), OG_URL[page], `${page} og:url`);
+  for (const { page, name, html } of OPEN_AND_LOCKED) {
+    assert.equal(metaContent(html, "property", "og:url"), OG_URL[page], `${name} og:url`);
     assert.equal(
       metaContent(html, "property", "og:image"),
       "https://ilpak-relive.github.io/assets/og-image.png",
-      `${page} og:image`,
+      `${name} og:image`,
     );
   }
 });
 
 test("all pages: robots noindex, nofollow", () => {
-  for (const page of PAGES) {
-    assert.equal(metaContent(site.pages[page], "name", "robots"), "noindex, nofollow", page);
+  for (const { name, html } of OPEN_AND_LOCKED) {
+    assert.equal(metaContent(html, "name", "robots"), "noindex, nofollow", name);
   }
 });
 
@@ -332,22 +329,22 @@ const FAVICON_HREF = { main: "assets/favicon.svg", lineup: "../assets/favicon.sv
 const iconLinks = (html) => [...html.matchAll(/<link\b[^>]*\brel="[^"]*icon[^"]*"[^>]*>/gi)].map((m) => m[0]);
 
 test("all pages: one SVG favicon link, relative to the page (add-favicon)", () => {
-  for (const page of PAGES) {
+  for (const { page, name, html } of OPEN_AND_LOCKED) {
     assert.deepEqual(
-      iconLinks(site.pages[page]),
+      iconLinks(html),
       [`<link rel="icon" type="image/svg+xml" href="${FAVICON_HREF[page]}">`],
-      `${page} has exactly one icon link`,
+      `${name} has exactly one icon link`,
     );
   }
 });
 
 test("all pages: every favicon link resolves to the same built assets/favicon.svg (add-favicon)", async () => {
   const favicon = join(site.outDir, "assets/favicon.svg");
-  for (const page of PAGES) {
-    const [link] = iconLinks(site.pages[page]);
+  for (const { page, name, html } of OPEN_AND_LOCKED) {
+    const [link] = iconLinks(html);
     const href = link?.match(/\bhref="([^"]*)"/)?.[1];
-    assert.ok(href, `${page} has an icon link with an href`);
-    assert.equal(resolve(dirname(join(site.outDir, PAGE_FILES[page])), href), favicon, `${page}: ${href}`);
+    assert.ok(href, `${name} has an icon link with an href`);
+    assert.equal(resolve(dirname(join(site.outDir, PAGE_FILES[page])), href), favicon, `${name}: ${href}`);
   }
   await stat(favicon).catch(() => assert.fail(`${favicon} does not exist`));
 });
@@ -359,10 +356,10 @@ test("assets: favicon.svg is src/icons/mascot.svg byte for byte (add-favicon)", 
 
 test("fonts: Galmuri7 from the pinned CDN, no Space Mono (replace-logo-and-title-font D4)", async () => {
   assert.equal(render.GALMURI_CSS_URL, "https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css");
-  for (const page of PAGES) {
-    assert.ok(site.pages[page].includes(`<link rel="stylesheet" href="${render.GALMURI_CSS_URL}">`), `${page} links the Galmuri CSS`);
+  for (const { name, html } of OPEN_AND_LOCKED) {
+    assert.ok(html.includes(`<link rel="stylesheet" href="${render.GALMURI_CSS_URL}">`), `${name} links the Galmuri CSS`);
   }
-  for (const file of await filesUnder(site.outDir)) {
+  for (const file of await deployedAndOpenedFiles()) {
     const body = await readFile(file, "latin1");
     assert.ok(!body.includes("Space Mono") && !body.includes("Space+Mono"), `${file} has no Space Mono`);
   }
@@ -399,23 +396,22 @@ test("all pages: every visible string comes from design D8", () => {
 });
 
 test("all pages: internal links are relative and resolve inside the site (RF4)", async () => {
-  for (const page of PAGES) {
-    const html = site.pages[page];
+  for (const { page, name, html } of OPEN_AND_LOCKED) {
     const refs = [...html.matchAll(/\b(?:href|src)="([^"]*)"/g)].map((m) => m[1]);
     assert.ok(refs.length > 0);
     for (const ref of refs.filter((r) => !/^https:\/\//.test(r))) {
-      assert.ok(!ref.startsWith("/"), `${page}: ${ref} must be relative`);
-      assert.ok(!/^[a-z]+:/i.test(ref), `${page}: unexpected scheme in ${ref}`);
+      assert.ok(!ref.startsWith("/"), `${name}: ${ref} must be relative`);
+      assert.ok(!/^[a-z]+:/i.test(ref), `${name}: unexpected scheme in ${ref}`);
       const target = resolve(dirname(join(site.outDir, PAGE_FILES[page])), ref);
-      assert.ok(!relative(site.outDir, target).startsWith(`..${sep}`), `${page}: ${ref} leaves the site`);
+      assert.ok(!relative(site.outDir, target).startsWith(`..${sep}`), `${name}: ${ref} leaves the site`);
       const file = ref.endsWith("/") || ref === "" ? join(target, "index.html") : target;
-      await stat(file).catch(() => assert.fail(`${page}: ${ref} -> ${file} does not exist`));
+      await stat(file).catch(() => assert.fail(`${name}: ${ref} -> ${file} does not exist`));
     }
   }
 });
 
 test("all pages: no Discord invite URL in any built file", async () => {
-  for (const file of await filesUnder(site.outDir)) {
+  for (const file of await deployedAndOpenedFiles()) {
     if (file.endsWith(".png")) continue;
     const body = await readFile(file, "utf8");
     assert.doesNotMatch(body, /discord\.gg|discord\.com\/invite/i, file);
@@ -426,7 +422,7 @@ test("all pages: no Discord invite URL in any built file", async () => {
 
 test("css: every color in HTML, CSS and inline SVG is a palette color", async () => {
   const allowed = await allowedColors();
-  for (const file of await filesUnder(site.outDir)) {
+  for (const file of await deployedAndOpenedFiles()) {
     if (!/\.(html|css)$/.test(file)) continue;
     // The template is the opened deck's theme, not this page: rewind.test.mjs checks its colors.
     const body = (await readFile(file, "utf8")).replace(/<template>[\s\S]*?<\/template>/, "");
@@ -614,7 +610,7 @@ test("css: CRT typing, caret and scan band (animate-main-crt D3, D4, D6, D9)", a
 });
 
 test("css: backdrop loops without a seam", async () => {
-  const html = await site.read("index.html");
+  const html = site.pages.main;
   const css = await site.read("assets/styles.css");
   const rules = cssRules(css);
 

@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>layout check</title>
-<!-- Test-only page for tools/layout-check.sh (design D14). Never deployed: dist/ is built from src/. -->
+<!-- Test-only page for tools/layout-check.sh (design D14). Never deployed: dist/ is built from src/.
+     The pages come from tests/layout/prepare.mjs: open/ holds the event pages opened, dist/ the site as
+     deployed, whose index.html is the password screen (lock-event-site D7). The main page stays first. -->
 <style>
   body { margin: 0; }
   iframe { display: block; height: 2400px; border: 0; }
@@ -13,7 +15,13 @@
 <pre id="result">pending</pre>
 <div id="frames"></div>
 <script>
-  const PAGES = ["/dist/index.html", "/dist/lineup/index.html", "/dist/timetable/index.html", "/dist/rewind/index.html"];
+  const PAGES = [
+    "/dist-layout/open/index.html",
+    "/dist-layout/open/lineup/index.html",
+    "/dist-layout/open/timetable/index.html",
+    "/dist-layout/dist/rewind/index.html",
+    "/dist-layout/dist/index.html",
+  ];
   // replace-logo-and-title-font D8: 900 and 1024 cover the narrow desktop and the 48px date step.
   const WIDTHS = [360, 390, 900, 1024, 1280];
   const HOOKS = { date: '[data-check="date"]', time: '[data-check="time"]', venue: '[data-check="venue"]' };

@@ -36,6 +36,7 @@ import {
   colorRuleViolations,
   cssRules,
   disallowedHex,
+  filesUnder,
   innerOf,
   metaContent,
   pageText,
@@ -402,16 +403,12 @@ after(() => site.cleanup());
 
 const TEMPLATE = /<template>([\s\S]*?)<\/template>/;
 const SCRIPT = /<script type="module">([\s\S]*?)<\/script>/;
-const filesUnder = async (dir) =>
-  (await readdir(dir, { recursive: true, withFileTypes: true }))
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name));
 
 test("build: the page carries src/rewind.mjs as its only script", async () => {
   assert.equal(site.pages.rewind.match(/<script\b/gi)?.length, 1);
   assert.equal(site.pages.rewind.match(SCRIPT)?.[1].trim(), (await readFile(repoPath("src/rewind.mjs"), "utf8")).trim());
-  assert.doesNotThrow(() => assertInlineScript("const a = 1;"));
-  assert.throws(() => assertInlineScript('const a = "</SCRIPT>";'), /script/i);
+  assert.doesNotThrow(() => assertInlineScript("const a = 1;", "src/rewind.mjs"));
+  assert.throws(() => assertInlineScript('const a = "</SCRIPT>";', "src/rewind.mjs"), /src\/rewind\.mjs/);
 });
 
 test("build: the form names the file by its own hash", async () => {
@@ -491,15 +488,19 @@ test("page: shows only the confirmed English copy, with a label and no name on t
 });
 
 test("page: nothing else in the site mentions the address", async () => {
-  for (const file of await filesUnder(site.outDir)) {
-    if (file.startsWith(join(site.outDir, "rewind"))) continue;
-    assert.doesNotMatch(await readFile(file, "latin1"), /rewind/i, file);
+  for (const dir of [site.outDir, site.openDir]) {
+    for (const file of await filesUnder(dir)) {
+      if (file.startsWith(join(dir, "rewind"))) continue;
+      // A locked page's payload is random base64, which can spell the word by chance (lock-event-site D6).
+      const body = (await readFile(file, "latin1")).replace(/ data-page="[^"]*"/, "");
+      assert.doesNotMatch(body, /rewind/i, file);
+    }
   }
   for (const name of ["sitemap.xml", "robots.txt"]) assert.ok(!existsSync(join(site.outDir, name)), name);
 });
 
 test("page: no built file contains the deck's text", async () => {
-  for (const file of await filesUnder(site.outDir)) {
+  for (const file of [...(await filesUnder(site.outDir)), ...(await filesUnder(site.openDir))]) {
     const body = await readFile(file);
     for (const secret of [DECK_TEXT, "MADE-UP DECK", PASSWORD]) assert.ok(!body.includes(secret), `${file}: ${secret}`);
   }

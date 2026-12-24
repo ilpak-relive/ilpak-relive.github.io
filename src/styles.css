@@ -1355,6 +1355,11 @@ a.window .lock-label {
   padding: var(--gutter-lg) var(--page-margin);
 }
 
+/* Hidden until the script has to ask for the password; display: flex above would show it anyway. */
+.gate[hidden] {
+  display: none;
+}
+
 .gate-form {
   display: flex;
   flex-direction: column;

@@ -1,11 +1,12 @@
 // Shared helpers for the node:test suites. Not a test file itself (no .test. in the name).
 
-import { readFile, writeFile, mkdtemp, rm } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { encryptDeck } from "../src/rewind.mjs";
+import { decryptPage, deriveSiteKey } from "../src/site-lock.mjs";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const repoPath = (...parts) => join(ROOT, ...parts);
@@ -64,6 +65,9 @@ export const PAGE_PATHS = { main: "", lineup: "lineup/", timetable: "timetable/"
 export const DECK_PASSWORD = "Copper otter 7 lamp-post";
 export const DECK_TEXT = "MADE-UP DECK 지어낸 자료";
 export const DECK_HTML = `<!DOCTYPE html>\n<html lang="ko"><body><p>${DECK_TEXT}</p></body></html>\n`;
+
+// lock-event-site D6: a made-up password, so tests never need the real one.
+export const SITE_PASSWORD_FIXTURE = "Otter 42";
 
 /** A session time range such as "19:00–19:30" (en dash) anywhere in a text. */
 export const TIME_RANGE = /\d{2}:\d{2}–/;
@@ -194,19 +198,39 @@ export function metaContent(html, attr, name) {
   return m ? decodeEntities(m[1]) : null;
 }
 
-/** Runs build() into a fresh temp dir; returns { outDir, cleanup, pages }. */
-export async function buildInto(build, { eventPath, programPath }) {
-  const dir = await mkdtemp(join(tmpdir(), "ilpak-site-"));
-  const outDir = join(dir, "dist");
-  const rewindPath = join(dir, "deck.bin");
+/** Every file under a folder, as full paths. */
+export async function filesUnder(dir) {
+  const entries = await readdir(dir, { recursive: true, withFileTypes: true });
+  return entries.filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name));
+}
+
+/**
+ * Runs build() with the made-up passwords into dir, or a fresh temp dir (lock-event-site D6).
+ * outDir is the build as deployed and locked its three event pages; openDir is a copy with those
+ * pages opened, and pages their HTML. pages.rewind is the deployed one: its deck stays locked.
+ */
+export async function buildInto(build, { eventPath, programPath, dir }) {
+  const root = dir ?? (await mkdtemp(join(tmpdir(), "ilpak-site-")));
+  await mkdir(root, { recursive: true });
+  const outDir = join(root, "dist");
+  const openDir = join(root, "open");
+  const rewindPath = join(root, "deck.bin");
   await writeFile(rewindPath, await encryptDeck(new TextEncoder().encode(DECK_HTML), DECK_PASSWORD));
-  await build({ eventPath, programPath, rewindPath, outDir });
+  await build({ eventPath, programPath, rewindPath, outDir, sitePassword: SITE_PASSWORD_FIXTURE });
   const read = (p) => readFile(join(outDir, p), "utf8");
-  const pages = {
-    main: await read("index.html"),
-    lineup: await read("lineup/index.html"),
-    timetable: await read("timetable/index.html"),
-    rewind: await read("rewind/index.html"),
-  };
-  return { outDir, pages, read, cleanup: () => rm(dir, { recursive: true, force: true }) };
+
+  await rm(openDir, { recursive: true, force: true });
+  await cp(outDir, openDir, { recursive: true });
+  const key = await deriveSiteKey(SITE_PASSWORD_FIXTURE);
+  const pages = { rewind: await read("rewind/index.html") };
+  const locked = {};
+  for (const [page, path] of Object.entries(PAGE_PATHS)) {
+    const file = `${path}index.html`;
+    locked[page] = await read(file);
+    const payload = locked[page].match(/ data-page="([^"]*)"/)?.[1];
+    if (payload === undefined) throw new Error(`${file} is not locked`);
+    pages[page] = await decryptPage(payload, key);
+    await writeFile(join(openDir, file), pages[page]);
+  }
+  return { outDir, openDir, pages, locked, read, cleanup: () => rm(root, { recursive: true, force: true }) };
 }

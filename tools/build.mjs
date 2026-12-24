@@ -1,5 +1,7 @@
 // Builds the static site into dist/ from content/ and src/ (design D2).
 //   node tools/build.mjs [--program <path>] [--out <dir>]
+// The event pages are encrypted with the password in the environment variable SITE_PASSWORD (lock-event-site D1).
+// It is not an option, which would stay in the shell history and show in the process list.
 
 import { createHash } from "node:crypto";
 import { readFile, readdir, writeFile, copyFile, mkdir, rm } from "node:fs/promises";
@@ -7,15 +9,17 @@ import { resolve, join, dirname, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { validateEvent, validateProgram } from "../src/validate.mjs";
-import { renderMain, renderLineup, renderTimetable, renderRewind } from "../src/render.mjs";
+import { PAGE_TITLES, renderMain, renderLineup, renderTimetable, renderRewind, renderSiteLock } from "../src/render.mjs";
 import { isDeckFile } from "../src/rewind.mjs";
+import { deriveSiteKey, encryptPage, sitePasswordProblem } from "../src/site-lock.mjs";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
+// A page with a lockTitle is deployed encrypted, behind a password screen of that title.
 const PAGES = [
-  { file: "index.html", root: "", path: "", render: renderMain },
-  { file: "lineup/index.html", root: "../", path: "lineup/", render: renderLineup },
-  { file: "timetable/index.html", root: "../", path: "timetable/", render: renderTimetable },
+  { file: "index.html", root: "", path: "", render: renderMain, lockTitle: PAGE_TITLES.main },
+  { file: "lineup/index.html", root: "../", path: "lineup/", render: renderLineup, lockTitle: PAGE_TITLES.lineup },
+  { file: "timetable/index.html", root: "../", path: "timetable/", render: renderTimetable, lockTitle: PAGE_TITLES.timetable },
   { file: "rewind/index.html", root: "../", path: "rewind/", render: renderRewind },
 ];
 
@@ -150,8 +154,15 @@ async function loadDeck(path) {
 }
 
 /** Throws when a script would end its inline <script> element early. */
-export function assertInlineScript(source) {
-  if (/<\/script/i.test(source)) throw new Error("src/rewind.mjs: must not contain a closing script tag");
+export function assertInlineScript(source, name) {
+  if (/<\/script/i.test(source)) throw new Error(`${name}: must not contain a closing script tag`);
+}
+
+/** Reads a script that goes into a page as it is. */
+async function loadInlineScript(name) {
+  const source = (await readFile(join(ROOT, name), "utf8")).trim();
+  assertInlineScript(source, name);
+  return source;
 }
 
 /** Throws when the deck's theme would end its <style> element early. */
@@ -176,6 +187,7 @@ const trimmed = (item) =>
 
 /**
  * Validates content, then replaces outDir with the pages, their assets and the encrypted deck.
+ * The event pages are written encrypted with sitePassword; without a usable one the build fails.
  * Lineup photos come from the photos/ folder next to program.json.
  * Relative paths resolve against the repository root.
  * @returns {Promise<{ pages: string[] }>}
@@ -186,6 +198,7 @@ export async function build({
   rewindPath = "content/rewind.bin",
   deckThemePath = "src/deck-theme.css",
   outDir = "dist",
+  sitePassword = process.env.SITE_PASSWORD,
 } = {}) {
   const programFile = resolve(ROOT, programPath);
   const { event, program } = await loadContent({
@@ -194,12 +207,15 @@ export async function build({
   });
   const lineup = await loadPhotos(program.lineup.map(trimmed), join(dirname(programFile), "photos"));
   const deck = await loadDeck(resolve(ROOT, rewindPath));
-  const rewindScript = (await readFile(join(ROOT, "src/rewind.mjs"), "utf8")).trim();
-  assertInlineScript(rewindScript);
+  const rewindScript = await loadInlineScript("src/rewind.mjs");
   const deckTheme = (await readFile(resolve(ROOT, deckThemePath), "utf8")).trim();
   assertInlineStyle(deckTheme);
+  const siteLockScript = await loadInlineScript("src/site-lock.mjs");
   const out = resolve(ROOT, outDir);
   assertSafeOutDir(out);
+  const passwordProblem = sitePasswordProblem(sitePassword);
+  if (passwordProblem) throw new ProgramError([passwordProblem]);
+  const siteKey = await deriveSiteKey(sitePassword);
 
   const svgs = {};
   for (const [key, file] of Object.entries(SVGS)) {
@@ -219,13 +235,17 @@ export async function build({
     deckTheme,
     deckFile: deck.name,
     deckSha256: deck.sha256,
+    siteLockScript,
   };
 
   await rm(out, { recursive: true, force: true });
-  for (const { file, root, path, render } of PAGES) {
+  for (const { file, root, path, render, lockTitle } of PAGES) {
     const target = join(out, file);
+    const ctx = { ...base, root, pageUrl: event.siteUrl + path };
+    let html = render(ctx);
+    if (lockTitle) html = renderSiteLock(ctx, { title: lockTitle, payload: await encryptPage(html, siteKey) });
     await mkdir(dirname(target), { recursive: true });
-    await writeFile(target, render({ ...base, root, pageUrl: event.siteUrl + path }));
+    await writeFile(target, html);
   }
   for (const { from, to } of ASSETS) {
     const target = join(out, to);

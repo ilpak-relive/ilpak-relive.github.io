@@ -1,5 +1,5 @@
 # Tests, builds and deploys the event site to GitHub Pages (design D13).
-# A failing test or a content validation error stops the run before deploy.
+# A failing test, a content validation error or a missing SITE_PASSWORD secret stops the run before deploy.
 name: pages
 
 on:
@@ -25,6 +25,9 @@ jobs:
       - name: Test
         run: node --test tests/*.test.mjs
       - name: Build
+        # A repository secret; a secret of the github-pages environment does not reach this job.
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
         run: node tools/build.mjs
       - uses: actions/upload-pages-artifact@v3
         with:

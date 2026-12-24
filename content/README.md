@@ -71,10 +71,53 @@
 ## 잠금을 푸는 순서
 
 1. 확정된 값을 `program.json`에 넣는다.
-2. 저장소 루트에서 `node --test tests/*.test.mjs`를 실행해 검증을 통과하는지 확인한다. `node tools/build.mjs`로 직접 빌드해 `dist/`를 열어 봐도 된다.
+2. 저장소 루트에서 `node --test tests/*.test.mjs`를 실행해 검증을 통과하는지 확인한다. 직접 빌드해 `dist/`를 열어 봐도 된다. 빌드에는 환경 변수 `SITE_PASSWORD`가 필요하다. 명령은 아래 "사이트 비밀번호"에 있다.
 3. 커밋하고 `main`에 push한다. GitHub Actions가 테스트, 빌드, 배포를 차례로 실행한다.
 
 값이 잘못되면 빌드가 `program.json timetable[0].end: ...`처럼 파일, 위치, 문제를 한 줄씩 알려 주고 배포하지 않는다.
+
+## 사이트 비밀번호
+
+메인, 라인업, 타임테이블은 비밀번호 하나로 함께 열린다. 빌드가 세 페이지를 이 비밀번호로 암호화해서 배포하고, 한 번 연 브라우저는 다시 묻지 않는다. 비밀번호는 파일이 아니라 GitHub 저장소의 Actions secret `SITE_PASSWORD`에 있다. 값이 없거나 규칙에 맞지 않으면 빌드가 실패하고 배포되지 않으며, 이전 배포본이 남는다.
+
+이 비밀번호는 사이트만 보는 사람에게서 내용을 가린다. **공개 저장소의 파일과 git 기록은 숨기지 않는다.** 링크 미리보기에 나오는 행사명, 날짜, 시간, 장소도 누구나 볼 수 있다.
+
+정하거나 바꾸는 순서:
+
+1. 자기 터미널에서 실행한다. 값을 물으면 비밀번호를 넣는다. 친 글자는 화면에 보이지 않는다. `github-pages` environment가 아니라 저장소 secret으로 등록해야 한다(이 명령이 그렇게 한다).
+
+   ```sh
+   gh secret set SITE_PASSWORD
+   ```
+
+2. `pages` 워크플로를 다시 실행한다. 배포가 끝나면 새 비밀번호가 적용된다.
+
+   ```sh
+   gh workflow run pages.yml
+   ```
+
+3. 새 비밀번호를 단톡방에 알린다. 바꾸면 이미 열어 본 사람에게도 모두 다시 묻는다.
+
+비밀번호 규칙:
+
+- 영문자, 숫자, 기호, 단어 사이 공백으로 6자 이상. 대소문자를 구별한다. 한글은 비밀번호 입력란에 칠 수 없어서 쓰지 못한다.
+- 숫자만 쓴 짧은 비밀번호는 암호문을 내려받아 대입하면 금방 풀린다. 단어를 섞는다.
+- `/rewind/`의 비밀번호와 다르게 정한다. 같으면 안내 사이트를 여는 사람이 발표 자료까지 열 수 있다.
+- 비밀번호를 커밋 메시지, 이슈, 파일에 적지 않는다.
+
+로컬에서 빌드할 때는 환경 변수로 넘긴다. 아래 명령은 비밀번호를 물어보므로 셸 기록에 값이 남지 않는다. 확인만 할 때는 실제 비밀번호 대신 아무 값이나 지어내서 쓴다.
+
+PowerShell:
+
+```powershell
+$env:SITE_PASSWORD = [Net.NetworkCredential]::new("", (Read-Host "Site password" -AsSecureString)).Password; node tools/build.mjs; Remove-Item Env:SITE_PASSWORD
+```
+
+sh, bash, zsh:
+
+```sh
+(printf 'Site password: '; stty -echo; read -r SITE_PASSWORD; stty echo; echo; export SITE_PASSWORD; node tools/build.mjs)
+```
 
 ## `rewind.bin` 만들기
 
@@ -88,7 +131,7 @@
    ```
 
 3. `node --test tests/*.test.mjs`를 실행한다. 원본이나 다른 HTML 파일이 저장소에 들어와 있으면 여기서 실패한다. 반드시 push하기 전에 돌린다.
-4. `node tools/build.mjs`로 빌드한 뒤 `content/rewind.bin`만 커밋하고 `main`에 push한다. 이 파일이 없으면 빌드가 실패하고 배포되지 않는다.
+4. 위 "사이트 비밀번호"의 로컬 빌드 명령으로 빌드한 뒤(환경 변수 `SITE_PASSWORD`가 필요하다) `content/rewind.bin`만 커밋하고 `main`에 push한다. 이 파일이 없으면 빌드가 실패하고 배포되지 않는다.
 
 발표 자료의 녹색 테마와 라인 대화방 모양은 원본에 넣지 않는다. `src/deck-theme.css`가 자료를 여는 순간 입힌다. 원본의 CSS 클래스나 `:root` 변수 이름을 바꾸거나 새 종류의 장을 더하면 이 파일도 맞춰 고친다.
 

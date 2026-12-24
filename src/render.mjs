@@ -1,7 +1,7 @@
 // Page templates for the event site (design D1, D3, D5–D8, D10–D12).
 // Each render* function takes ctx = { root, pageUrl, siteUrl, stages, lineup, timetable,
 // lineupLocked, timetableLocked, svgs } and returns a whole HTML document as a string.
-// renderRewind also takes rewindScript, deckTheme, deckFile and deckSha256.
+// renderRewind also takes rewindScript, deckTheme, deckFile and deckSha256; renderSiteLock siteLockScript.
 // Fixed copy lives here as constants; everything that comes from content/ goes through escapeHtml.
 
 const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -12,6 +12,12 @@ export function escapeHtml(text) {
 }
 
 const EVENT_NAME = "ILPAK Re:LIVE 2026";
+/** Each event page's title; its password screen carries the same one (lock-event-site D4). */
+export const PAGE_TITLES = {
+  main: EVENT_NAME,
+  lineup: `LINEUP // ${EVENT_NAME}`,
+  timetable: `TIMETABLE // ${EVENT_NAME}`,
+};
 const DATE = "2026.12.27 SUN";
 const EVENT_LINE = "2026.12.27 SUN // 19:00 KST // DISCORD";
 const OG_DESCRIPTION = "2026.12.27 SUN 19:00 KST // ONLINE ON DISCORD";
@@ -290,7 +296,7 @@ ${mainLineupWindow(ctx)}
 </div>
 ${desktopFiles(ctx)}
 </div>`;
-  return page(ctx, { key: "main", title: EVENT_NAME, body });
+  return page(ctx, { key: "main", title: PAGE_TITLES.main, body });
 }
 
 // ------------------------------------------------------------------ lineup page
@@ -324,7 +330,7 @@ export function renderLineup(ctx) {
     : `<ul class="lineup-grid">\n${ctx.lineup.map(lineupCard).join("\n")}\n</ul>`;
   const body = `${pageHead("ARTIST LINEUP")}
 ${main}`;
-  return page(ctx, { key: "lineup", title: `LINEUP // ${EVENT_NAME}`, body });
+  return page(ctx, { key: "lineup", title: PAGE_TITLES.lineup, body });
 }
 
 // ------------------------------------------------------------------ timetable page
@@ -397,10 +403,56 @@ ${osWindow({
       `${timetableTable(ctx)}\n${stageLabels(ctx, "stage-labels-narrow")}\n${timetableListHtml(ctx)}`;
   const body = `${pageHead("TIMETABLE", EVENT_LINE)}
 ${main}`;
-  return page(ctx, { key: "timetable", title: `TIMETABLE // ${EVENT_NAME}`, body });
+  return page(ctx, { key: "timetable", title: PAGE_TITLES.timetable, body });
 }
 
-// ------------------------------------------------------------------ password page (add-rewind-page D8)
+// ------------------------------------------------------------------ password pages (add-rewind-page D8, lock-event-site D4)
+
+const NO_SCRIPT_NOTICE = '<p class="gate-status">JAVASCRIPT IS REQUIRED</p>';
+
+/**
+ * The [???] heading and the password form; data is the form's own attributes, already escaped.
+ * The field has no name, so a submit before the script runs cannot put the password in the address.
+ */
+function passwordForm(data) {
+  return `<h1 class="lock-mark">[???]</h1>
+<form class="gate-form" ${data}>
+<label class="lock-label" for="gate-password">ENTER PASSWORD</label>
+<input class="gate-input" id="gate-password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false">
+<button class="gate-button" type="submit">OPEN</button>
+<p class="gate-status" role="status"></p>
+</form>`;
+}
+
+function gateWindow(title, body) {
+  return osWindow({ className: "window-lock", title, body, bodyClass: "window-body window-body-center" });
+}
+
+/**
+ * What is deployed in place of an event page: its password screen, holding the page's HTML encrypted.
+ * title is that page's own. The window starts hidden; src/site-lock.mjs shows it when it has to ask.
+ */
+export function renderSiteLock(ctx, { title, payload }) {
+  return `<!DOCTYPE html>
+<html lang="en">
+${head(ctx, title)}
+<body class="page page-gate">
+${backdrop(ctx)}
+<main class="gate" hidden>
+${gateWindow("LOGIN.EXE", passwordForm(`data-page="${escapeHtml(payload)}"`))}
+</main>
+<noscript>
+<div class="gate">
+${gateWindow("LOGIN.EXE", NO_SCRIPT_NOTICE)}
+</div>
+</noscript>
+<script type="module">
+${ctx.siteLockScript}
+</script>
+</body>
+</html>
+`;
+}
 
 /**
  * Stands apart from the event pages: no navigation, header or footer.
@@ -408,21 +460,15 @@ ${main}`;
  */
 export function renderRewind(ctx) {
   const deck = `data-deck="${escapeHtml(ctx.deckFile)}" data-sha256="${escapeHtml(ctx.deckSha256)}"`;
-  const body = `<h1 class="lock-mark">[???]</h1>
-<form class="gate-form" ${deck}>
-<label class="lock-label" for="gate-password">ENTER PASSWORD</label>
-<input class="gate-input" id="gate-password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false">
-<button class="gate-button" type="submit">OPEN</button>
-<p class="gate-status" role="status"></p>
-</form>
-<noscript><p class="gate-status">JAVASCRIPT IS REQUIRED</p></noscript>`;
+  const body = `${passwordForm(deck)}
+<noscript>${NO_SCRIPT_NOTICE}</noscript>`;
   return `<!DOCTYPE html>
 <html lang="en">
 ${head(ctx, `REWIND // ${EVENT_NAME}`)}
 <body class="page page-gate">
 ${backdrop(ctx)}
 <main class="gate">
-${osWindow({ className: "window-lock", title: "REWIND.EXE", body, bodyClass: "window-body window-body-center" })}
+${gateWindow("REWIND.EXE", body)}
 </main>
 <template>
 <link rel="stylesheet" href="${escapeHtml(GALMURI_CSS_URL)}">
