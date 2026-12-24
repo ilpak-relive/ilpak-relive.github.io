@@ -42,7 +42,7 @@ html, body { background: #030E0A; }
 .stat-value { margin-bottom: 64px; }
 .mega-year { color: #D5FFE0; }
 .kicker, .dark .kicker { color: #91C7A0; }
-.pageno, .t-chapter .pageno { right: 32px; bottom: 22px; font-size: 22px; line-height: 28px; color: #65AD79; }
+.pageno { display: none; }
 .head-note, .stat-note, .quiz-hint, .mw sup { color: #91C7A0; }
 .struck { color: #65AD79; text-decoration-color: #70FF9D; }
 .mw.c0 { color: #65AD79; }

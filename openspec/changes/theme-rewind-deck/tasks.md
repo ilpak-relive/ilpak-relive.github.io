@@ -9,6 +9,7 @@
 - [x] 1.3 색 검사를 design.md의 "색 테스트"대로 나눈다: `tests/site.test.mjs`는 `rewind/index.html`의 `<template>`을 빼고 검사하고, `tests/rewind.test.mjs`의 새 테스트는 `src/deck-theme.css`에서 라인 색이 `.chat-room` 규칙에만 있고 나머지는 모두 허용 팔레트이며 색 함수와 색 이름이 없음을 본다. 1.2와 함께 구현한다. 확인: `node --test tests/site.test.mjs`와 `node --test --test-name-pattern="theme:" tests/rewind.test.mjs`
 - [x] 1.4 `content/README.md`의 `rewind.bin` 절에 더한다: 테마는 `src/deck-theme.css`가 열 때 입히므로 원본에 넣지 않아도 되고, 원본의 클래스나 `:root` 변수 이름을 바꾸면 이 파일도 맞춰야 한다. 확인: 문서에 적은 파일 경로가 실제로 있다
 - [x] 1.5 대화방을 라인 다크모드 색으로 바꾼다. `tests/rewind.test.mjs`의 색 테스트가 design.md의 네 색을 `.chat-room` 규칙에서만 허용하고 배경, 말풍선, 글자에 쓰이는지 보게 고친 뒤 `src/deck-theme.css`를 바꾼다. 실제 발표 자료로 3.1과 3.2의 확인을 다시 한다. 확인: `node --test --test-name-pattern="theme:" tests/rewind.test.mjs`
+- [x] 1.6 오른쪽 아래의 쪽 번호를 숨긴다. `tests/rewind.test.mjs`에 테마가 `.pageno`를 `display: none`으로 숨기는지 보는 테스트를 더한 뒤 `src/deck-theme.css`를 바꾼다. 실제 발표 자료로 36장 모두 쪽 번호가 보이지 않는지 확인한다(3.1의 다른 확인도 다시 한다). 확인: `node --test --test-name-pattern="theme:" tests/rewind.test.mjs`
 
 ## 2. 바뀌지 않아야 하는 것
 

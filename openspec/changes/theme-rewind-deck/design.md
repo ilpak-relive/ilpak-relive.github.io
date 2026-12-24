@@ -11,6 +11,7 @@
 - **방식**: 테마를 저장소의 CSS로 두고, 여는 순간 발표 자료의 첫 `</head>`(대소문자 무시) 바로 앞에 끼워 넣는다. 원본의 `<style>`보다 뒤에 오므로 같은 선택자는 테마가 이긴다. 원본을 고쳐 다시 암호화하는 방법은 버렸다: 비밀번호가 필요하고, 결과를 테스트로 지킬 수 없으며, 자료를 고칠 때마다 테마를 다시 챙겨야 한다.
 - **`src/deck-theme.css`**: 이 폴더의 `theme.css`를 옮긴다. `.chat-room` 밖에서는 허용 팔레트의 hex 색만 쓰고, 색 함수와 색 이름은 어디에서도 쓰지 않는다. 새 애니메이션은 없다.
 - **라인 대화방**: `.chat-room`을 사이트의 OS 창(제목 줄 `LINE.EXE`와 `×`, 둘 다 CSS 생성 문구)으로 만들고 안쪽은 라인처럼 꾸민다. 라인 다크모드를 기준으로 배경 `#111111`, 말풍선 `#333333`, 글자 `#FFFFFF`, 이름 `#B7B7B7`, 둥근 프로필, 이름은 말풍선 위, 사람이 바뀌는 첫 말풍선에만 꼬리. 글꼴은 Noto Sans KR이다. 메시지는 가운데가 아니라 위에서부터 쌓인다.
+- **쪽 번호**: 사용자의 요청으로 `.pageno`를 `display: none`으로 숨긴다. 원본의 스크립트가 장마다 넣는 요소라 원본은 고치지 않는다. 몇 번째 장인지는 주소의 `#5`로 알 수 있다.
 - **색 테스트**: `tests/site.test.mjs`의 색 검사는 `rewind/index.html`에서 `<template>`을 빼고 본다. 대신 `tests/rewind.test.mjs`가 `src/deck-theme.css`를 규칙별로 검사해, 위의 네 색은 모든 선택자가 `.chat-room`으로 시작하는 규칙에서만 허용한다.
 - **`src/render.mjs`**: `renderRewind`가 `<main>` 뒤, 스크립트 앞에 `<template>`을 하나 더한다. 안에는 `GALMURI_CSS_URL`과 `FONTS_URL`을 가리키는 stylesheet 링크 둘과 `<style>`(`ctx.deckTheme`)이 든다. `<template>`의 내용은 비밀번호 화면에 적용되지 않는다. 따로 파일을 받지 않으므로 테마만 실패하는 경우가 없다.
 - **`tools/build.mjs`**: `build()`가 `src/deck-theme.css`를 읽어 `deckTheme`으로 넘긴다. `rewindScript`처럼 `dist/`를 지우기 전에 읽고, `</`가 들어 있으면 `<style>`이 일찍 닫히므로 빌드를 멈춘다.

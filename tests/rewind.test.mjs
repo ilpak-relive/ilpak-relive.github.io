@@ -455,6 +455,11 @@ test("theme: palette colors only, LINE's dark mode colors only inside the chat r
   assert.match(bodyOf(".chat-room .bubble"), /background: #333333; color: #FFFFFF;/, "white text on dark gray bubbles");
 });
 
+test("theme: the page number is hidden", async () => {
+  const rules = cssRules(await readFile(repoPath("src/deck-theme.css"), "utf8")).filter((r) => r.selector.includes(".pageno"));
+  assert.deepEqual(rules.map((r) => [r.selector.trim(), r.body.trim()]), [[".pageno", "display: none;"]]);
+});
+
 test("page: head has noindex and its own title and address", () => {
   const html = site.pages.rewind;
   const title = "REWIND // ILPAK Re:LIVE 2026";
