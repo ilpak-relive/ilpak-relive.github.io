@@ -70,11 +70,11 @@ img.title-logo { box-shadow: 0 0 0 2px #65AD79; }
 .bar-row:first-child .bar-fill { background: #70FF9D; }
 
 /* LINE chat room: the only place with colors from outside the site palette.
-   The site's window bar on top, LINE's look inside. Nothing the deck does not say is added: no times, no read counts. */
+   The site's window bar on top, LINE's dark mode inside. Nothing the deck does not say is added: no times, no read counts. */
 .chat-room {
   justify-content: flex-start; gap: 10px; box-sizing: border-box; padding: 60px 32px 20px;
   border: 2px solid #65AD79; position: relative;
-  background: linear-gradient(#65AD79, #65AD79) 0 0 / 100% 40px no-repeat, #8CABD8;
+  background: linear-gradient(#65AD79, #65AD79) 0 0 / 100% 40px no-repeat, #111111;
 }
 .chat-room::before, .chat-room::after {
   position: absolute; top: 0; color: #030E0A; font: 600 22px/40px "IBM Plex Mono", monospace; letter-spacing: 2px;
@@ -82,13 +82,13 @@ img.title-logo { box-shadow: 0 0 0 2px #65AD79; }
 .chat-room::before { content: "LINE.EXE"; left: 14px; }
 .chat-room::after { content: "×"; right: 14px; }
 .chat-room .av { border-radius: 50%; box-shadow: none; }
-.chat-room .msg-name { margin: 0 0 6px 4px; color: #111111; font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; font-weight: 400; line-height: 1.3; }
+.chat-room .msg-name { margin: 0 0 6px 4px; color: #B7B7B7; font-family: "Noto Sans KR", "Malgun Gothic", sans-serif; font-weight: 400; line-height: 1.3; }
 .chat-room .bubble, .chat-room .msg.first .bubble {
   position: relative; padding: 12px 28px; border-radius: 32px; box-shadow: none;
-  background: #FFFFFF; color: #111111; font-family: "Noto Sans KR", "Malgun Gothic", sans-serif;
+  background: #333333; color: #FFFFFF; font-family: "Noto Sans KR", "Malgun Gothic", sans-serif;
 }
 .chat-room .msg.first .bubble::before {
   content: ""; position: absolute; left: -14px; top: 4px; width: 44px; height: 32px;
-  background: #FFFFFF; clip-path: path("M0 0 C8 6 18 6 28 2 L44 10 L30 32 C16 28 4 18 0 0 Z");
+  background: #333333; clip-path: path("M0 0 C8 6 18 6 28 2 L44 10 L30 32 C16 28 4 18 0 0 Z");
 }
 .chat-room .photo-bubble { border-radius: 24px; }

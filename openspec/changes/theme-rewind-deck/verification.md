@@ -78,6 +78,36 @@
   > ℹ skipped 0
   > ℹ todo 0
   > ℹ duration_ms 2848.3732
+- 1.5 fail: `node --test --test-name-pattern=theme: tests/rewind.test.mjs` → exit 1 at 2026-12-24T10:46:20Z
+  >     actual: [ '#8CABD8' ],
+  >     expected: [],
+  >     operator: 'deepStrictEqual',
+  >     diff: 'simple'
+  >   }
+- 1.5 pass: `node --test --test-name-pattern=theme: tests/rewind.test.mjs` → exit 0 at 2026-12-24T10:46:21Z
+  > ℹ fail 0
+  > ℹ cancelled 0
+  > ℹ skipped 0
+  > ℹ todo 0
+  > ℹ duration_ms 203.7549
+- 3.1 pass: `sh C:/Users/junro/AppData/Local/Temp/claude/s/337109609834/scratchpad/slides.sh C:/Users/junro/AppData/Local/Temp/claude/s/337109609834/scratchpad` → exit 0 at 2026-12-24T10:46:34Z
+  > ok   36 slides, 14 chat rooms, every step shown
+  > ok   nothing leaves the canvas or its chat room, or covers the page number []
+  > ok   111 pictures and profiles keep their own colors (no filter, blend or fade)
+  > ok   web fonts loaded: none
+  > ok   no JavaScript exceptions
+- 3.2 pass: `node C:/Users/junro/AppData/Local/Temp/claude/s/337109609834/scratchpad/e2e.mjs C:/Users/junro/AppData/Local/Temp/claude/s/337109609834/scratchpad fonts flow` → exit 0 at 2026-12-24T10:46:39Z
+  > ok   right arrow and click each move one step (400 401 402)
+  > ok   End goes to slide 36
+  > ok   at 360px the canvas fits the width (0,360,360,360)
+  > ok   after a reload the password page is back, looking the same
+  > ok   no JavaScript exceptions
+- full pass: `node --test tests/assets.test.mjs tests/rewind.test.mjs tests/site.test.mjs tests/unlock.test.mjs tests/validate.test.mjs` → exit 0 at 2026-12-24T10:46:48Z
+  > ℹ fail 0
+  > ℹ cancelled 0
+  > ℹ skipped 0
+  > ℹ todo 0
+  > ℹ duration_ms 2746.8238
 
 ## No RED
 
@@ -108,7 +138,7 @@
 | 그림의 색 | 3.1의 실행: 그림과 프로필 111개에 색을 바꾸는 필터, 블렌드, 투명도가 없음 |
 | 모든 단계를 펼친 장 | 3.1의 실행: 36장에서 캔버스를 벗어나거나 쪽 번호와 겹치는 요소가 없음 |
 | 글꼴을 받지 못함 | 3.1의 실행: 글꼴 서버를 막고 같은 검사를 통과 |
-| 대화 장 | tests/rewind.test.mjs#theme: palette colors only, LINE's three colors only inside the chat room; 3.1의 실행: 대화방 14개에서 모든 메시지가 창 안에 있음 |
+| 대화 장 | tests/rewind.test.mjs#theme: palette colors only, LINE's dark mode colors only inside the chat room; 3.1의 실행: 대화방 14개에서 모든 메시지가 창 안에 있음 |
 | 같은 사람이 이어서 보낸 메시지 | 3.1의 실행: 프로필, 이름, 꼬리가 이어진 메시지 가운데 첫 메시지에만 있음 |
 
 ## Callers Evidence
@@ -130,6 +160,7 @@
 
 - `build()`에 `deckThemePath`를 더했다. `rewindPath`처럼 테스트가 잘못된 테마로 빌드가 멈추는지 확인할 수 있게 하려는 것이고, 명령줄 옵션은 늘리지 않았다.
 - 3.1의 360px 확인은 iframe 대신 Chrome의 화면 크기 에뮬레이션으로 했다. 열린 페이지를 그대로 잴 수 있다.
+- 다크모드 요청은 배경을 말했지만 말풍선, 글자, 이름 색도 함께 바꿨다. 라인 다크모드의 말풍선이 어둡고, 검은 배경에 흰 말풍선은 다크모드로 보이지 않기 때문이다.
 - 설계 단계의 결정(라인 색, 원래 색의 그림, Galmuri11 Bold, 움직이지 않는 배경, 공개되는 클래스 이름)은 design.md의 "묻지 않고 정한 것"에 있다.
 
 ## Deferred

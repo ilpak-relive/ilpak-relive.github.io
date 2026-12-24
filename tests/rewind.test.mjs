@@ -438,8 +438,8 @@ test("theme: the page keeps the fonts and src/deck-theme.css in one inert templa
   assert.match(html, /withTheme\(html, theme\)/, "the page opens the deck with it");
 });
 
-test("theme: palette colors only, LINE's three colors only inside the chat room", async () => {
-  const LINE = ["#8CABD8", "#FFFFFF", "#111111"];
+test("theme: palette colors only, LINE's dark mode colors only inside the chat room", async () => {
+  const LINE = ["#111111", "#333333", "#FFFFFF", "#B7B7B7"];
   const allowed = await allowedColors();
   const css = await readFile(repoPath("src/deck-theme.css"), "utf8");
   assert.deepEqual(colorRuleViolations(css), []);
@@ -450,6 +450,9 @@ test("theme: palette colors only, LINE's three colors only inside the chat room"
   }
   const room = rules.filter(inRoom).map((r) => r.body).join("\n");
   for (const color of LINE) assert.ok(room.includes(color), `${color} is used`);
+  const bodyOf = (selector) => rules.find((r) => r.selector.split(",").some((s) => s.trim() === selector))?.body ?? "";
+  assert.match(bodyOf(".chat-room"), /no-repeat, #111111;/, "the room is dark");
+  assert.match(bodyOf(".chat-room .bubble"), /background: #333333; color: #FFFFFF;/, "white text on dark gray bubbles");
 });
 
 test("page: head has noindex and its own title and address", () => {
