@@ -95,6 +95,11 @@ export function assertInlineScript(source) {
   if (/<\/script/i.test(source)) throw new Error("src/rewind.mjs: must not contain a closing script tag");
 }
 
+/** Throws when the deck's theme would end its <style> element early. */
+export function assertInlineStyle(source) {
+  if (source.includes("</")) throw new Error("deck-theme.css: must not contain </");
+}
+
 /** Throws unless out is a folder build() may delete: not the repository, a parent of it, or a source folder. */
 export function assertSafeOutDir(out, root = ROOT) {
   // From out, the repository is reached by going up ("..") unless out is the repository or a parent of it.
@@ -119,6 +124,7 @@ export async function build({
   eventPath = "content/event.json",
   programPath = "content/program.json",
   rewindPath = "content/rewind.bin",
+  deckThemePath = "src/deck-theme.css",
   outDir = "dist",
 } = {}) {
   const { event, program } = await loadContent({
@@ -128,6 +134,8 @@ export async function build({
   const deck = await loadDeck(resolve(ROOT, rewindPath));
   const rewindScript = (await readFile(join(ROOT, "src/rewind.mjs"), "utf8")).trim();
   assertInlineScript(rewindScript);
+  const deckTheme = (await readFile(resolve(ROOT, deckThemePath), "utf8")).trim();
+  assertInlineStyle(deckTheme);
   const out = resolve(ROOT, outDir);
   assertSafeOutDir(out);
 
@@ -147,6 +155,7 @@ export async function build({
     timetableLocked: timetable.length === 0,
     svgs,
     rewindScript,
+    deckTheme,
     deckFile: deck.name,
     deckSha256: deck.sha256,
   };

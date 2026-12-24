@@ -1,7 +1,7 @@
 // Page templates for the event site (design D1, D3, D5–D8, D10–D12).
 // Each render* function takes ctx = { root, pageUrl, siteUrl, stages, lineup, timetable,
 // lineupLocked, timetableLocked, svgs } and returns a whole HTML document as a string.
-// renderRewind also takes rewindScript, deckFile and deckSha256.
+// renderRewind also takes rewindScript, deckTheme, deckFile and deckSha256.
 // Fixed copy lives here as constants; everything that comes from content/ goes through escapeHtml.
 
 const HTML_ESCAPES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -392,7 +392,10 @@ ${main}`;
 
 // ------------------------------------------------------------------ password page (add-rewind-page D8)
 
-/** Stands apart from the event pages: no navigation, header or footer. */
+/**
+ * Stands apart from the event pages: no navigation, header or footer.
+ * The template holds the opened deck's theme; it does nothing on this page (theme-rewind-deck).
+ */
 export function renderRewind(ctx) {
   const deck = `data-deck="${escapeHtml(ctx.deckFile)}" data-sha256="${escapeHtml(ctx.deckSha256)}"`;
   const body = `<h1 class="lock-mark">[???]</h1>
@@ -411,6 +414,13 @@ ${backdrop(ctx)}
 <main class="gate">
 ${osWindow({ className: "window-lock", title: "REWIND.EXE", body, bodyClass: "window-body window-body-center" })}
 </main>
+<template>
+<link rel="stylesheet" href="${escapeHtml(GALMURI_CSS_URL)}">
+<link rel="stylesheet" href="${escapeHtml(FONTS_URL)}">
+<style>
+${ctx.deckTheme}
+</style>
+</template>
 <script type="module">
 ${ctx.rewindScript}
 </script>

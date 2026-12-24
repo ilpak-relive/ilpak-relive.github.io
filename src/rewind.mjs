@@ -128,6 +128,15 @@ export function startGate({ form, input, button, status, fetch, subtle, open }) 
   });
 }
 
+/**
+ * Adds the site theme at the end of the deck's <head>, after its own styles (theme-rewind-deck).
+ * A deck without a closing head tag still opens, without the theme.
+ */
+export function withTheme(html, theme) {
+  const at = html.search(/<\/head>/i);
+  return at === -1 ? html : html.slice(0, at) + theme + html.slice(at);
+}
+
 /** Replaces this page with the deck at the same address, so the deck still reads its #<slide> (D6). */
 export function openDocument(html) {
   document.open();
@@ -137,6 +146,7 @@ export function openDocument(html) {
 
 if (typeof document !== "undefined") {
   const form = document.querySelector("form");
+  const theme = document.querySelector("template").innerHTML;
   startGate({
     form,
     input: form.querySelector("input"),
@@ -144,6 +154,6 @@ if (typeof document !== "undefined") {
     status: form.querySelector('[role="status"]'),
     fetch: globalThis.fetch.bind(globalThis),
     subtle: globalThis.crypto?.subtle,
-    open: openDocument,
+    open: (html) => openDocument(withTheme(html, theme)),
   });
 }

@@ -20,7 +20,9 @@ import {
   normalisePassword,
   passwordProblem,
   startGate,
+  withTheme,
 } from "../src/rewind.mjs";
+import { GALMURI_CSS_URL } from "../src/render.mjs";
 import { askNewPassword } from "../tools/encrypt-rewind.mjs";
 import { ProgramError, assertInlineScript, build } from "../tools/build.mjs";
 import {
@@ -29,7 +31,11 @@ import {
   DECK_TEXT,
   OG_DESCRIPTION,
   ROOT,
+  allowedColors,
   buildInto,
+  colorRuleViolations,
+  cssRules,
+  disallowedHex,
   innerOf,
   metaContent,
   pageText,
@@ -371,11 +377,30 @@ test("gate: without crypto.subtle it says UNSUPPORTED BROWSER at once (RF5)", ()
   assert.deepEqual(g.state.fetched, []);
 });
 
+// ---------------------------------------------------------------- the deck's theme (theme-rewind-deck)
+
+test("theme: goes in just before the first </head>, everything else unchanged", () => {
+  const theme = "<style>a{}</style>";
+  assert.equal(withTheme("<head><title>x</title></head><body>y</body>", theme), `<head><title>x</title>${theme}</head><body>y</body>`);
+  assert.equal(withTheme("<HEAD></HEAD><p>y</p>", theme), `<HEAD>${theme}</HEAD><p>y</p>`);
+  const twice = '<head></head><script>const a = "</head>";</script>';
+  assert.equal(withTheme(twice, theme), `<head>${theme}</head><script>const a = "</head>";</script>`);
+});
+
+test("theme: is copied as it is, also with $ patterns", () => {
+  assert.equal(withTheme("<head></head>", "$& $1 $$ $`"), "<head>$& $1 $$ $`</head>");
+});
+
+test("theme: a deck without </head> opens as it is", () => {
+  assert.equal(withTheme(DECK_HTML, "<style></style>"), DECK_HTML);
+});
+
 // ---------------------------------------------------------------- the built page (D7, D8)
 
 const site = await buildInto(build, { eventPath, programPath });
 after(() => site.cleanup());
 
+const TEMPLATE = /<template>([\s\S]*?)<\/template>/;
 const SCRIPT = /<script type="module">([\s\S]*?)<\/script>/;
 const filesUnder = async (dir) =>
   (await readdir(dir, { recursive: true, withFileTypes: true }))
@@ -401,6 +426,32 @@ test("build: the form names the file by its own hash", async () => {
   assert.deepEqual(await decryptDeck(file, PASSWORD), DECK_BYTES);
 });
 
+test("theme: the page keeps the fonts and src/deck-theme.css in one inert template", async () => {
+  const html = site.pages.rewind;
+  assert.equal(html.match(/<template\b/gi)?.length, 1);
+  const inside = html.match(TEMPLATE)?.[1] ?? "";
+  assert.deepEqual(
+    [...inside.matchAll(/<link rel="stylesheet" href="([^"]*)">/g)].map((m) => m[1].replaceAll("&amp;", "&")),
+    [GALMURI_CSS_URL, "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap"],
+  );
+  assert.equal(innerOf(inside, "<style>", "style").trim(), (await readFile(repoPath("src/deck-theme.css"), "utf8")).trim());
+  assert.match(html, /withTheme\(html, theme\)/, "the page opens the deck with it");
+});
+
+test("theme: palette colors only, LINE's three colors only inside the chat room", async () => {
+  const LINE = ["#8CABD8", "#FFFFFF", "#111111"];
+  const allowed = await allowedColors();
+  const css = await readFile(repoPath("src/deck-theme.css"), "utf8");
+  assert.deepEqual(colorRuleViolations(css), []);
+  const rules = cssRules(css);
+  const inRoom = (rule) => rule.selector.split(",").every((s) => s.trim().startsWith(".chat-room"));
+  for (const rule of rules) {
+    assert.deepEqual(disallowedHex(rule.body, inRoom(rule) ? new Set([...allowed, ...LINE]) : allowed), [], rule.selector);
+  }
+  const room = rules.filter(inRoom).map((r) => r.body).join("\n");
+  for (const color of LINE) assert.ok(room.includes(color), `${color} is used`);
+});
+
 test("page: head has noindex and its own title and address", () => {
   const html = site.pages.rewind;
   const title = "REWIND // ILPAK Re:LIVE 2026";
@@ -413,7 +464,7 @@ test("page: head has noindex and its own title and address", () => {
 });
 
 test("page: shows only the confirmed English copy, with a label and no name on the password field", () => {
-  const html = site.pages.rewind.replace(SCRIPT, "");
+  const html = site.pages.rewind.replace(SCRIPT, "").replace(TEMPLATE, "");
   assert.deepEqual(textNodes(html), ["REWIND.EXE", "×", "[???]", "ENTER PASSWORD", "OPEN", "JAVASCRIPT IS REQUIRED"]);
   assert.doesNotMatch(site.pages.rewind, /[ᄀ-ᇿ㄰-㆏가-힯]/, "no Korean anywhere, script included");
   assert.match(html, /<h1\b[^>]*>\[\?\?\?\]<\/h1>/);
@@ -478,6 +529,19 @@ test("build failure: a missing or plaintext rewind.bin stops the build and keeps
     });
     assert.deepEqual(await readdir(outDir), ["kept.txt"]);
   }
+});
+
+test("build failure: a theme that would end its <style> early stops the build and keeps the old output", async (t) => {
+  const dir = await tempDir(t);
+  const outDir = join(dir, "dist");
+  const rewindPath = join(dir, "deck.bin");
+  const deckThemePath = join(dir, "theme.css");
+  await mkdir(outDir);
+  await writeFile(join(outDir, "kept.txt"), "previous build");
+  await writeFile(rewindPath, deckFile);
+  await writeFile(deckThemePath, 'a::before { content: "</STYLE>"; }');
+  await assert.rejects(build({ eventPath, programPath, rewindPath, deckThemePath, outDir }), /deck-theme\.css/);
+  assert.deepEqual(await readdir(outDir), ["kept.txt"]);
 });
 
 const realFile = repoPath("content/rewind.bin");

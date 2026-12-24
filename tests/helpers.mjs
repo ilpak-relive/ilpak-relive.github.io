@@ -124,6 +124,20 @@ export function colorRuleViolations(text) {
   return problems;
 }
 
+export const withoutComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+
+/**
+ * Innermost CSS rules as { selector, body } (animate-backdrop D8). Comments go first, or a comment
+ * above a rule would become part of its selector. Rules inside @media and @keyframes come out with
+ * their own selector (".dots::before", "to"). Selector whitespace is collapsed to single spaces.
+ */
+export function cssRules(css) {
+  return [...withoutComments(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
+    selector: m[1].replace(/\s+/g, " ").trim(),
+    body: m[2],
+  }));
+}
+
 /** Reads a PNG's signature and IHDR size. */
 export function pngInfo(buffer) {
   const signature = buffer.subarray(0, 8).equals(

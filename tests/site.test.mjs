@@ -32,6 +32,8 @@ import {
   allowedColors,
   disallowedHex,
   colorRuleViolations,
+  withoutComments,
+  cssRules,
   pngInfo,
 } from "./helpers.mjs";
 
@@ -57,20 +59,6 @@ async function filesUnder(dir) {
 }
 
 const PAGE_FILES = { main: "index.html", lineup: "lineup/index.html", timetable: "timetable/index.html" };
-
-const withoutComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, "");
-
-/**
- * Innermost CSS rules as { selector, body } (animate-backdrop D8). Comments go first, or a comment
- * above a rule would become part of its selector. Rules inside @media and @keyframes come out with
- * their own selector (".dots::before", "to"). Selector whitespace is collapsed to single spaces.
- */
-function cssRules(css) {
-  return [...withoutComments(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({
-    selector: m[1].replace(/\s+/g, " ").trim(),
-    body: m[2],
-  }));
-}
 
 /** The block of the at-rule starting at index `at` of comment-free CSS (braces counted): its inside and its end. */
 function atRuleBlock(clean, at) {
@@ -439,7 +427,8 @@ test("css: every color in HTML, CSS and inline SVG is a palette color", async ()
   const allowed = await allowedColors();
   for (const file of await filesUnder(site.outDir)) {
     if (!/\.(html|css)$/.test(file)) continue;
-    const body = await readFile(file, "utf8");
+    // The template is the opened deck's theme, not this page: rewind.test.mjs checks its colors.
+    const body = (await readFile(file, "utf8")).replace(/<template>[\s\S]*?<\/template>/, "");
     assert.deepEqual(disallowedHex(body, allowed), [], file);
     assert.deepEqual(colorRuleViolations(body), [], file);
   }
