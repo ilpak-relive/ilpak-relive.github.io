@@ -152,7 +152,8 @@ function stageLabels(ctx, extraClass = "") {
 }
 
 function pageHead(title, subtitle) {
-  return `<section class="page-head"><h1 class="page-title">${title}</h1><p class="page-subtitle">${subtitle}</p></section>`;
+  const sub = subtitle ? `<p class="page-subtitle">${subtitle}</p>` : "";
+  return `<section class="page-head"><h1 class="page-title">${title}</h1>${sub}</section>`;
 }
 
 function timeRange(item) {
@@ -303,13 +304,12 @@ function cardPhoto(act) {
   return `<p class="card-photo card-initial" aria-hidden="true">${escapeHtml(initial.toUpperCase())}</p>`;
 }
 
-function lineupCard(ctx, act) {
-  const stage =
-    act.stage === undefined ? "" : `<p class="card-stage">${stageLabel(ctx.stages[stageIndex(ctx, act.stage)])}</p>`;
+/** Stages are the timetable's to tell, so an act's stage stays off its card (hide-lineup-stages). */
+function lineupCard(act) {
   return `<li class="card">
 <div class="window-bar"><span class="window-title">${escapeHtml(act.file ?? act.name)}</span></div>
 ${cardPhoto(act)}
-<div class="card-body"><p class="card-name">${escapeHtml(act.name)}</p>${stage}</div>
+<div class="card-body"><p class="card-name">${escapeHtml(act.name)}</p></div>
 </li>`;
 }
 
@@ -321,9 +321,8 @@ export function renderLineup(ctx) {
         body: lockBody("[???]", "ACCESS LOCKED"),
         bodyClass: "window-body window-body-center",
       })
-    : `<ul class="lineup-grid">\n${ctx.lineup.map((act) => lineupCard(ctx, act)).join("\n")}\n</ul>`;
-  const body = `${pageHead("ARTIST LINEUP", `${ctx.stages.length} DISCORD STAGES`)}
-${stageLabels(ctx)}
+    : `<ul class="lineup-grid">\n${ctx.lineup.map(lineupCard).join("\n")}\n</ul>`;
+  const body = `${pageHead("ARTIST LINEUP")}
 ${main}`;
   return page(ctx, { key: "lineup", title: `LINEUP // ${EVENT_NAME}`, body });
 }

@@ -1056,16 +1056,6 @@ a.window .lock-label {
   overflow-wrap: anywhere;
 }
 
-.card-stage {
-  padding-top: var(--gutter-xs);
-  border-top: 1px solid var(--outline-variant);
-  color: var(--on-surface-variant);
-  font-size: 11px;
-  font-weight: 500;
-  line-height: 14px;
-  letter-spacing: 0.5px;
-}
-
 /* Published timetable: a list below 900px, a table from 900px (D3) */
 .tt-table-wrap {
   display: none;

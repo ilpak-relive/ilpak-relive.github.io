@@ -238,11 +238,12 @@ test("main: CRT boot timeline (animate-main-crt D2)", async () => {
 
 // ---------------------------------------------------------------- lineup page
 
-test("lineup: title, stages and locked window", () => {
-  for (const copy of ["ARTIST LINEUP", `${event.stages.length} DISCORD STAGES`, ...STAGE_LABELS, "LINEUP.EXE", "×", "[???]", "ACCESS LOCKED"]) {
+test("lineup: title and locked window, and no stage", () => {
+  for (const copy of ["ARTIST LINEUP", "LINEUP.EXE", "×", "[???]", "ACCESS LOCKED"]) {
     assert.ok(text.lineup.includes(copy), copy);
   }
-  assert.equal(`${event.stages.length} DISCORD STAGES`, "2 DISCORD STAGES");
+  for (const copy of [...STAGE_LABELS, "STAGE"]) assert.ok(!text.lineup.includes(copy), copy);
+  assert.doesNotMatch(site.pages.lineup, /class="page-subtitle"/, "no empty subtitle");
 });
 
 test("lineup: no performer cards while locked", () => {
@@ -387,7 +388,6 @@ test("all pages: every visible string comes from design D8", () => {
     ...FOOTER,
     EVENT_NAME,
     "ARTIST LINEUP",
-    "2 DISCORD STAGES",
     ...STAGE_LABELS,
     "TIMETABLE",
     "TIMETABLE.SYS",

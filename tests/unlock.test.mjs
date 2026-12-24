@@ -72,12 +72,13 @@ describe("lineup published, timetable locked", () => {
     assert.deepEqual(missing, []);
   });
 
-  test("lineup page shows every act in file order with its stage", () => {
+  test("lineup page shows every act in file order, and no stage", () => {
     assert.deepEqual(cards(site.pages.lineup), [
-      "ALPHA_CORE.EXE T TESTER_ALPHA ROOT // CH_01",
-      "TESTER_BRAVO T TESTER_BRAVO HASSIUM // CH_02",
-      "CHARLIE.DAT T TESTER_CHARLIE ROOT // CH_01",
+      "ALPHA_CORE.EXE T TESTER_ALPHA",
+      "TESTER_BRAVO T TESTER_BRAVO",
+      "CHARLIE.DAT T TESTER_CHARLIE",
     ]);
+    for (const copy of [...STAGE_LABELS, "STAGE"]) assert.ok(!site.text.lineup.includes(copy), copy);
     for (const copy of LOCK) assert.ok(!site.text.lineup.includes(copy), copy);
   });
 
@@ -202,13 +203,12 @@ describe("lineup photos on the page (publish-lineup D4, D5)", () => {
     assert.doesNotMatch(cardHtml(1), /<img\b/);
   });
 
-  test("the stage shows only on the cards that have one", () => {
+  test("no card shows a stage, whether the data has one or not", () => {
     assert.deepEqual(cards(state.pages.lineup), [
       "ALPHA.JPG TESTER_ALPHA",
       "waf W waf",
-      "TESTER_BRAVO TESTER_BRAVO HASSIUM // CH_02",
+      "TESTER_BRAVO TESTER_BRAVO",
     ]);
-    for (const i of [0, 1]) assert.doesNotMatch(cardHtml(i), /card-stage/);
   });
 
   test("photos are only inside the lineup page: no photo file is deployed", async () => {

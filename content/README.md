@@ -21,7 +21,7 @@
 ```json
 {
   "lineup": [
-    { "name": "RAMGAK", "stage": "ROOT", "file": "RAMGAK.JPG", "photo": "ramgak.jpg" },
+    { "name": "RAMGAK", "file": "RAMGAK.JPG", "photo": "ramgak.jpg" },
     { "name": "CHIIKAWA" }
   ],
   "timetable": [
@@ -41,7 +41,7 @@
 | 키 | 필수 | 규칙 |
 |---|---|---|
 | `name` | 예 | 출연자 이름. 앞뒤 공백을 뺀 길이 1–48자 |
-| `stage` | 아니오 | `event.json`의 스테이지 `id` 중 하나(`ROOT`, `HASSIUM`). 아직 정해지지 않았으면 키를 뺀다. 카드에 스테이지가 나오지 않는다 |
+| `stage` | 아니오 | `event.json`의 스테이지 `id` 중 하나(`ROOT`, `HASSIUM`). 라인업 페이지에는 나오지 않으므로 보통은 뺀다. 스테이지는 시간표에 적는다 |
 | `file` | 아니오 | 카드 제목 표시줄에 쓸 파일명. 없으면 `name`을 쓴다. 1–48자 |
 | `photo` | 아니오 | `photos/` 안의 사진 파일 이름. 영문 소문자, 숫자, `-`와 `.jpg`만 쓴다. 없으면 카드에 이름의 첫 글자가 나온다 |
 
