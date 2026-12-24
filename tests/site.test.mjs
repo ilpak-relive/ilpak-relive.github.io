@@ -29,6 +29,8 @@ import {
   pageText,
   textNodes,
   innerOf,
+  tableRows,
+  listItems,
   decodeEntities,
   metaContent,
   allowedColors,
@@ -785,6 +787,56 @@ test("content: an emptied lineup without a photos folder builds and locks again 
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+/**
+ * publish-timetable: builds a program.json and checks that the timetable page shows exactly its sessions,
+ * or the lock when it has none. The sessions are read from the file, so a new title needs no change here.
+ */
+async function checkTimetable(programPath) {
+  const { timetable } = JSON.parse(await readFile(programPath, "utf8"));
+  const stageIds = event.stages.map((stage) => stage.id);
+  const byStart = (a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0);
+  const line = ({ start, end, title, name = "" }) => `${start}–${end} ${title} ${name}`.replace(/\s+/g, " ").trim();
+
+  const built = await buildInto(build, { eventPath, programPath });
+  try {
+    const html = built.pages.timetable;
+    const shown = pageText(html);
+    assert.equal(shown.includes("ACCESS LOCKED"), timetable.length === 0, "locked only while there is no session");
+    assert.doesNotMatch(html, /rewind/i, "the timetable page does not mention /rewind/");
+    if (timetable.length === 0) {
+      assert.doesNotMatch(html, /<table\b|class="tt-list"/);
+      assert.doesNotMatch(shown, TIME_RANGE);
+      return;
+    }
+    const starts = [...new Set(timetable.map((item) => item.start))].sort();
+    assert.deepEqual(
+      tableRows(html),
+      starts.map((start) => [
+        start,
+        ...stageIds.map((id) => timetable.filter((item) => item.start === start && item.stage === id).map(line).join(" ")),
+      ]),
+      "table: one row per start time, one cell per stage",
+    );
+    assert.deepEqual(
+      listItems(html),
+      [...timetable]
+        .sort((a, b) => byStart(a, b) || stageIds.indexOf(a.stage) - stageIds.indexOf(b.stage))
+        .map((item) => `${STAGE_LABELS[stageIds.indexOf(item.stage)]} ${line(item)}`),
+      "narrow-screen list: start order, then stage order",
+    );
+  } finally {
+    await built.cleanup();
+  }
+}
+
+test("content: the timetable page shows the real timetable and nothing else (publish-timetable)", async () => {
+  await checkTimetable(repoPath("content/program.json"));
+});
+
+test("content: the timetable check holds for a published and for an emptied timetable (publish-timetable)", async () => {
+  for (const name of ["program-full.json", "program-locked.json"]) await checkTimetable(repoPath("tests/fixtures", name));
 });
 
 test("content: the README's program.json example is valid and shows a photo (publish-lineup D7)", async () => {

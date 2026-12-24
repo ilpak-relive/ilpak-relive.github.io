@@ -12,5 +12,9 @@
     { "name": "BREAD", "file": "BREAD.JPG", "photo": "bread.jpg" },
     { "name": "WAF", "file": "WAF.JPG", "photo": "waf.jpg" }
   ],
-  "timetable": []
+  "timetable": [
+    { "start": "19:00", "end": "20:00", "stage": "ROOT", "title": "RESTORING 2026.BAK" },
+    { "start": "20:00", "end": "21:00", "stage": "HASSIUM", "title": "Hs-108.WAV" },
+    { "start": "21:00", "end": "22:00", "stage": "ROOT", "title": "404: ____ NOT FOUND" }
+  ]
 }

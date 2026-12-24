@@ -7,7 +7,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { build } from "../tools/build.mjs";
-import { repoPath, buildInto, filesUnder, GUIDE_COPY, STAGE_LABELS, TIME_RANGE, pageText, innerOf } from "./helpers.mjs";
+import {
+  repoPath,
+  buildInto,
+  filesUnder,
+  GUIDE_COPY,
+  STAGE_LABELS,
+  TIME_RANGE,
+  pageText,
+  innerOf,
+  tableRows,
+  listItems,
+} from "./helpers.mjs";
 
 const fixture = (name) => repoPath("tests/fixtures", name);
 const PAGES = ["main", "lineup", "timetable"];
@@ -30,30 +41,6 @@ function cards(html) {
     .split(/<li class="card\b/)
     .slice(1)
     .map((chunk) => pageText(`<li ${chunk.slice(0, chunk.indexOf("</li>"))}`));
-}
-
-/** [time, cell per stage...] for each row of the published timetable table. */
-function tableRows(html) {
-  const body = innerOf(html, "<tbody[^>]*>", "tbody");
-  assert.ok(body, "timetable table present");
-  return body
-    .split(/<tr\b/)
-    .slice(1)
-    .map((row) => {
-      const time = pageText(innerOf(`<tr${row}`, "<th[^>]*>", "th"));
-      const cells = row.split(/<td\b/).slice(1).map((cell) => pageText(`<td${cell.slice(0, cell.indexOf("</td>"))}`));
-      return [time, ...cells];
-    });
-}
-
-/** Text of each item of the narrow-screen timetable list, in page order. */
-function listItems(html) {
-  const list = innerOf(html, '<ol class="tt-list"[^>]*>', "ol");
-  assert.ok(list, "timetable list present");
-  return list
-    .split(/<li\b/)
-    .slice(1)
-    .map((item) => pageText(`<li${item.slice(0, item.indexOf("</li>"))}`));
 }
 
 describe("lineup published, timetable locked", () => {
