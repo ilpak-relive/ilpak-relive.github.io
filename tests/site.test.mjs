@@ -4,10 +4,11 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFile, readdir, stat } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join, dirname, resolve, relative, sep } from "node:path";
 
-import { build } from "../tools/build.mjs";
+import { build, photoFiles } from "../tools/build.mjs";
 import { validateProgram } from "../src/validate.mjs";
 import * as render from "../src/render.mjs";
 import {
@@ -731,6 +732,17 @@ test("css: title rules use Galmuri7 at whole-pixel sizes (replace-logo-and-title
   }
 });
 
+test("css: lineup photos are square and keep their own colors (publish-lineup D5)", async () => {
+  const rules = cssRules(await site.read("assets/styles.css"));
+  const own = (selector) => rules.filter((r) => r.selector === selector).map((r) => r.body).join("");
+  assert.match(own(".card-photo"), /aspect-ratio:\s*1;/);
+  assert.match(own(".card-photo"), /object-fit:\s*cover;/);
+  assert.match(own(".card-initial"), /font-family:\s*var\(--font-display\)/, "the stand-in letter is in the title font");
+  for (const { selector, body } of rules) {
+    assert.doesNotMatch(body, /(?:^|[\s;])(?:backdrop-filter|filter|image-rendering|mix-blend-mode)\s*:/, selector);
+  }
+});
+
 test("assets: og-image.png in the build is a 1200x630 PNG", async () => {
   const info = pngInfo(await readFile(join(site.outDir, "assets/og-image.png")));
   assert.equal(info.signature, true);
@@ -742,4 +754,47 @@ test("assets: og-image.png in the build is a 1200x630 PNG", async () => {
 test("content: the real program.json passes validation", async () => {
   const program = JSON.parse(await readFile(repoPath("content/program.json"), "utf8"));
   assert.deepEqual(validateProgram(program, event), []);
+});
+
+/**
+ * publish-lineup D6: builds a program.json and checks that the lineup page shows exactly its acts, and that
+ * the photos folder next to it holds exactly the photos they use. Only published photos may be in the repository.
+ */
+async function checkLineup(programPath) {
+  const { lineup } = JSON.parse(await readFile(programPath, "utf8"));
+  const photos = lineup.filter((act) => "photo" in act).map((act) => act.photo);
+  assert.deepEqual(await photoFiles(join(dirname(programPath), "photos")), photos.sort(), "photos/ holds the lineup's photos only");
+
+  const built = await buildInto(build, { eventPath, programPath });
+  try {
+    const names = [...built.pages.lineup.matchAll(/<p class="card-name">([^<]*)<\/p>/g)].map((m) => decodeEntities(m[1]));
+    assert.deepEqual(names, lineup.map((act) => act.name.trim()));
+    assert.equal(built.pages.lineup.match(/<img class="card-photo"/g)?.length ?? 0, photos.length);
+    assert.equal(pageText(built.pages.lineup).includes("ACCESS LOCKED"), lineup.length === 0);
+  } finally {
+    await built.cleanup();
+  }
+}
+
+test("content: the lineup page shows the real lineup, and photos/ holds nothing else (publish-lineup D6)", async () => {
+  await checkLineup(repoPath("content/program.json"));
+});
+
+test("content: an emptied lineup without a photos folder builds and locks again (publish-lineup RF5)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "ilpak-empty-"));
+  try {
+    const programPath = join(dir, "program.json");
+    await writeFile(programPath, JSON.stringify({ lineup: [], timetable: [] }));
+    await checkLineup(programPath);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("content: the README's program.json example is valid and shows a photo (publish-lineup D7)", async () => {
+  const readme = await readFile(repoPath("content/README.md"), "utf8");
+  const example = JSON.parse(readme.match(/```json\s*([\s\S]*?)```/)[1]);
+  assert.deepEqual(validateProgram(example, event), []);
+  assert.ok(example.lineup.some((act) => "photo" in act), "one act with a photo");
+  assert.ok(example.lineup.some((act) => !("stage" in act)), "one act without a stage");
 });

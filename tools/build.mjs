@@ -2,7 +2,7 @@
 //   node tools/build.mjs [--program <path>] [--out <dir>]
 
 import { createHash } from "node:crypto";
-import { readFile, writeFile, copyFile, mkdir, rm } from "node:fs/promises";
+import { readFile, readdir, writeFile, copyFile, mkdir, rm } from "node:fs/promises";
 import { resolve, join, dirname, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -74,6 +74,65 @@ export async function loadContent({ eventPath, programPath }) {
   return { event, program };
 }
 
+const JPEG_START = Buffer.from([0xff, 0xd8, 0xff]);
+// Where a JPEG keeps the place it was taken: Exif, or XMP.
+const PHOTO_METADATA = ["Exif\0\0", "http://ns.adobe.com/xap/1.0/"];
+const MAX_PHOTO_BYTES = 64 * 1024;
+
+/** The file names in a photos folder, sorted. Git keeps no empty folder, so a missing one is empty. */
+export async function photoFiles(dir) {
+  try {
+    return (await readdir(dir)).sort();
+  } catch (err) {
+    if (err.code === "ENOENT") return [];
+    throw err;
+  }
+}
+
+/** Why a photo cannot be published, or null. */
+function photoProblem(name, bytes) {
+  if (!bytes.subarray(0, JPEG_START.length).equals(JPEG_START)) return `${name} is not a JPEG image`;
+  if (PHOTO_METADATA.some((mark) => bytes.includes(mark))) {
+    return `${name} carries Exif or XMP data, which can hold the place it was taken; save it again without it`;
+  }
+  if (bytes.length > MAX_PHOTO_BYTES) {
+    return `${name} is larger than 64 KB (${bytes.length} bytes); resize it to about 256x256`;
+  }
+  return null;
+}
+
+/**
+ * Adds photoUrl, a data URL, to each act that names a photo in dir (publish-lineup D3, D4).
+ * Throws ProgramError with one message per photo that cannot be used.
+ */
+export async function loadPhotos(lineup, dir) {
+  // Compared with the folder's listing, because Windows opens KANE.JPG as kane.jpg and Linux does not.
+  const files = await photoFiles(dir);
+  const errors = [];
+  const acts = [];
+  for (const [i, act] of lineup.entries()) {
+    if (act.photo === undefined) {
+      acts.push(act);
+      continue;
+    }
+    const path = join(dir, act.photo);
+    let problem;
+    if (!files.includes(act.photo)) problem = `file not found at ${path}`;
+    else {
+      try {
+        const bytes = await readFile(path);
+        problem = photoProblem(act.photo, bytes);
+        acts.push({ ...act, photoUrl: `data:image/jpeg;base64,${bytes.toString("base64")}` });
+      } catch (err) {
+        problem = `cannot read ${path} (${err.code ?? err.message})`;
+      }
+    }
+    if (problem) errors.push(`program.json lineup[${i}].photo: ${problem}`);
+  }
+  if (errors.length > 0) throw new ProgramError(errors);
+  return acts;
+}
+
 /** Reads the encrypted deck (add-rewind-page D7); throws ProgramError when it is missing or not encrypted. */
 async function loadDeck(path) {
   let bytes;
@@ -117,6 +176,7 @@ const trimmed = (item) =>
 
 /**
  * Validates content, then replaces outDir with the pages, their assets and the encrypted deck.
+ * Lineup photos come from the photos/ folder next to program.json.
  * Relative paths resolve against the repository root.
  * @returns {Promise<{ pages: string[] }>}
  */
@@ -127,10 +187,12 @@ export async function build({
   deckThemePath = "src/deck-theme.css",
   outDir = "dist",
 } = {}) {
+  const programFile = resolve(ROOT, programPath);
   const { event, program } = await loadContent({
     eventPath: resolve(ROOT, eventPath),
-    programPath: resolve(ROOT, programPath),
+    programPath: programFile,
   });
+  const lineup = await loadPhotos(program.lineup.map(trimmed), join(dirname(programFile), "photos"));
   const deck = await loadDeck(resolve(ROOT, rewindPath));
   const rewindScript = (await readFile(join(ROOT, "src/rewind.mjs"), "utf8")).trim();
   assertInlineScript(rewindScript);
@@ -144,7 +206,6 @@ export async function build({
     svgs[key] = (await readFile(join(ROOT, file), "utf8")).trim();
   }
 
-  const lineup = program.lineup.map(trimmed);
   const timetable = program.timetable.map(trimmed);
   const base = {
     siteUrl: event.siteUrl,

@@ -294,11 +294,22 @@ ${desktopFiles(ctx)}
 
 // ------------------------------------------------------------------ lineup page
 
+/** publish-lineup D5: the act's photo, or the first letter of the name. The name follows as text, so neither is read out. */
+function cardPhoto(act) {
+  if (act.photoUrl) {
+    return `<img class="card-photo" src="${escapeHtml(act.photoUrl)}" alt="" width="256" height="256">`;
+  }
+  const [initial] = act.name;
+  return `<p class="card-photo card-initial" aria-hidden="true">${escapeHtml(initial.toUpperCase())}</p>`;
+}
+
 function lineupCard(ctx, act) {
-  const stage = ctx.stages[stageIndex(ctx, act.stage)];
+  const stage =
+    act.stage === undefined ? "" : `<p class="card-stage">${stageLabel(ctx.stages[stageIndex(ctx, act.stage)])}</p>`;
   return `<li class="card">
 <div class="window-bar"><span class="window-title">${escapeHtml(act.file ?? act.name)}</span></div>
-<div class="card-body"><p class="card-name">${escapeHtml(act.name)}</p><p class="card-stage">${stageLabel(stage)}</p></div>
+${cardPhoto(act)}
+<div class="card-body"><p class="card-name">${escapeHtml(act.name)}</p>${stage}</div>
 </li>`;
 }
 

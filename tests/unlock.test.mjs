@@ -2,6 +2,9 @@
 
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { build } from "../tools/build.mjs";
 import { repoPath, buildInto, GUIDE_COPY, STAGE_LABELS, TIME_RANGE, pageText, innerOf } from "./helpers.mjs";
@@ -71,9 +74,9 @@ describe("lineup published, timetable locked", () => {
 
   test("lineup page shows every act in file order with its stage", () => {
     assert.deepEqual(cards(site.pages.lineup), [
-      "ALPHA_CORE.EXE TESTER_ALPHA ROOT // CH_01",
-      "TESTER_BRAVO TESTER_BRAVO HASSIUM // CH_02",
-      "CHARLIE.DAT TESTER_CHARLIE ROOT // CH_01",
+      "ALPHA_CORE.EXE T TESTER_ALPHA ROOT // CH_01",
+      "TESTER_BRAVO T TESTER_BRAVO HASSIUM // CH_02",
+      "CHARLIE.DAT T TESTER_CHARLIE ROOT // CH_01",
     ]);
     for (const copy of LOCK) assert.ok(!site.text.lineup.includes(copy), copy);
   });
@@ -165,9 +168,76 @@ describe("timetable published for one stage only", () => {
   });
 });
 
+describe("lineup photos on the page (publish-lineup D4, D5)", () => {
+  const PHOTO = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 10, 20, 30, 40]);
+  const PHOTO_URL = `data:image/jpeg;base64,${PHOTO.toString("base64")}`;
+  const state = {};
+  let dir;
+  before(async () => {
+    dir = await mkdtemp(join(tmpdir(), "ilpak-lineup-"));
+    await mkdir(join(dir, "photos"));
+    for (const name of ["alpha.jpg", "unused.jpg"]) await writeFile(join(dir, "photos", name), PHOTO);
+    const lineup = [
+      { name: "TESTER_ALPHA", file: "ALPHA.JPG", photo: "alpha.jpg" },
+      { name: "waf" },
+      { name: "TESTER_BRAVO", stage: "HASSIUM", photo: "alpha.jpg" },
+    ];
+    const programPath = join(dir, "program.json");
+    await writeFile(programPath, JSON.stringify({ lineup, timetable: [] }));
+    Object.assign(state, await buildInto(build, { eventPath: fixture("event.json"), programPath }));
+  });
+  after(async () => {
+    await state.cleanup?.();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const cardHtml = (i) => state.pages.lineup.split(/(?=<li class="card\b)/)[i + 1];
+
+  test("a card shows the act's own photo, silent for screen readers because the name follows", () => {
+    assert.ok(cardHtml(0).includes(`<img class="card-photo" src="${PHOTO_URL}" alt="" width="256" height="256">`));
+    assert.doesNotMatch(cardHtml(0), /card-initial/);
+  });
+
+  test("a card without a photo shows the first letter of the name in the photo's place", () => {
+    assert.ok(cardHtml(1).includes('<p class="card-photo card-initial" aria-hidden="true">W</p>'));
+    assert.doesNotMatch(cardHtml(1), /<img\b/);
+  });
+
+  test("the stage shows only on the cards that have one", () => {
+    assert.deepEqual(cards(state.pages.lineup), [
+      "ALPHA.JPG TESTER_ALPHA",
+      "waf W waf",
+      "TESTER_BRAVO TESTER_BRAVO HASSIUM // CH_02",
+    ]);
+    for (const i of [0, 1]) assert.doesNotMatch(cardHtml(i), /card-stage/);
+  });
+
+  test("photos are only inside the lineup page: no photo file is deployed", async () => {
+    const files = (await readdir(state.outDir, { recursive: true })).map(String);
+    assert.deepEqual(files.filter((f) => /\.jpe?g$|photos/i.test(f)), []);
+    for (const page of ["main", "timetable"]) assert.ok(!state.pages[page].includes("data:image"), page);
+  });
+});
+
+describe("no photo while the lineup is locked (publish-lineup D4)", () => {
+  const site = useSite("program-locked.json");
+
+  test("no built file holds an image from the lineup", async () => {
+    for (const entry of await readdir(site.outDir, { recursive: true, withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const body = await readFile(join(entry.parentPath, entry.name), "latin1");
+      assert.ok(!body.includes("data:image"), entry.name);
+      assert.ok(!body.startsWith("\xff\xd8\xff"), entry.name);
+    }
+  });
+});
+
 describe("HTML special characters in content", () => {
   const site = useSite("program-escape.json");
   const ESCAPED = "&lt;b&gt;A&amp;B &quot;Q&quot;&lt;/b&gt;";
+
+  test("the first letter that stands in for a photo is escaped (RF2)", () => {
+    assert.ok(site.pages.lineup.includes('<p class="card-photo card-initial" aria-hidden="true">&lt;</p>'));
+  });
 
   test("names are escaped on the lineup and timetable pages", () => {
     assert.ok(site.pages.lineup.includes(ESCAPED));

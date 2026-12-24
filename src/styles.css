@@ -1012,6 +1012,31 @@ a.window .lock-label {
   letter-spacing: 0.5px;
 }
 
+/* The photo keeps its own colors: the one exception to the palette (publish-lineup D5) */
+.card-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-bottom: 1px solid var(--outline);
+}
+
+/* Stands in for a missing photo */
+.card-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--primary);
+  background-color: var(--surface-container-high);
+  font-family: var(--font-display);
+  font-size: 64px;
+  font-weight: 400;
+  line-height: 64px;
+  letter-spacing: 0;
+}
+
 .card-body {
   display: flex;
   flex: 1;

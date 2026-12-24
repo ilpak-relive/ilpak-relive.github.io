@@ -6,7 +6,10 @@ const HANGUL = /[ᄀ-ᇿ㄰-㆏가-힯]/;
 const START = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const END = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)\+?$/;
 
-const LINEUP_KEYS = { name: true, stage: true, file: false };
+// The name of a file in content/photos/; no path separators, so it cannot leave that folder.
+const PHOTO = /^[a-z0-9-]+\.jpg$/;
+
+const LINEUP_KEYS = { name: true, stage: false, file: false, photo: false };
 const TIMETABLE_KEYS = { start: true, end: true, stage: true, title: true, name: false };
 
 function isObject(value) {
@@ -58,6 +61,18 @@ function checkItem(item, path, allowed, stageIds, report) {
       ok = false;
     } else if (stageIds && !stageIds.includes(item.stage)) {
       report(`${path}.stage`, `${JSON.stringify(item.stage)} is not one of ${stageIds.join(", ")}`);
+      ok = false;
+    }
+  }
+  if ("photo" in allowed && "photo" in item) {
+    if (typeof item.photo !== "string") {
+      report(`${path}.photo`, "must be a string");
+      ok = false;
+    } else if (!PHOTO.test(item.photo)) {
+      report(
+        `${path}.photo`,
+        `${JSON.stringify(item.photo)} must be a .jpg file name in lower-case letters, digits and hyphens`,
+      );
       ok = false;
     }
   }

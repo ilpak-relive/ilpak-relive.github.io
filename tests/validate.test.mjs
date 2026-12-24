@@ -1,13 +1,13 @@
 import { test, describe, after } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, rm, stat } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { validateProgram, validateEvent } from "../src/validate.mjs";
-import { build, ProgramError, assertSafeOutDir } from "../tools/build.mjs";
+import { build, loadPhotos, photoFiles, ProgramError, assertSafeOutDir } from "../tools/build.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -199,6 +199,36 @@ describe("validateProgram", () => {
   });
 });
 
+describe("validateProgram: lineup stage and photo (publish-lineup D2)", () => {
+  const lineup = (item) => validateProgram(program({ lineup: [item] }), EVENT);
+
+  test("the stage may be left out of a lineup item, but not out of a session", () => {
+    assert.deepEqual(lineup({ name: "TESTER_ALPHA" }), []);
+    const { stage, ...noStage } = SLOT;
+    expectOnly(validateProgram(program({ timetable: [noStage] }), EVENT), "program.json timetable[0].stage: is required");
+  });
+
+  test("an empty lineup stage is not a way to leave it out", () => {
+    expectOnly(lineup({ name: "TESTER_ALPHA", stage: "" }), 'program.json lineup[0].stage: "" is not one of ROOT, HASSIUM');
+  });
+
+  test("a photo is a lower-case .jpg file name, never a path", () => {
+    for (const photo of ["kane.jpg", "tester-2.jpg"]) assert.deepEqual(lineup({ ...ACT, photo }), [], photo);
+    for (const photo of ["Kane.JPG", "a.png", "../a.jpg", "sub/a.jpg", "a b.jpg", ".jpg", "", "a.jpg\n"]) {
+      expectOnly(
+        lineup({ ...ACT, photo }),
+        `program.json lineup[0].photo: ${JSON.stringify(photo)} must be a .jpg file name in lower-case letters, digits and hyphens`,
+      );
+    }
+    expectOnly(lineup({ ...ACT, photo: 7 }), "program.json lineup[0].photo: must be a string");
+  });
+
+  test("a session has no photo", () => {
+    const errors = validateProgram(program({ timetable: [{ ...SLOT, photo: "a.jpg" }] }), EVENT);
+    expectOnly(errors, "program.json timetable[0].photo: unknown key");
+  });
+});
+
 describe("validateEvent", () => {
   test("accepts a valid event", () => {
     assert.deepEqual(validateEvent(EVENT), []);
@@ -364,5 +394,101 @@ describe("build() and the CLI on bad input", () => {
       "program.json timetable[0].name: performer names need a published lineup (lineup is empty)",
     ]);
     assert.equal(await exists(outDir), false);
+  });
+});
+
+describe("lineup photos (publish-lineup D3)", () => {
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const EXIF = Buffer.concat([JPEG, Buffer.from("Exif\0\0MM")]);
+  const XMP = Buffer.concat([JPEG, Buffer.from("http://ns.adobe.com/xap/1.0/\0<x/>")]);
+  const METADATA = "carries Exif or XMP data, which can hold the place it was taken; save it again without it";
+  const dirs = [];
+  after(() => Promise.all(dirs.map((d) => rm(d, { recursive: true, force: true }))));
+
+  /** A content folder with a photos/ folder holding the given files. */
+  async function content(files) {
+    const dir = await mkdtemp(join(tmpdir(), "ilpak-photos-"));
+    dirs.push(dir);
+    await mkdir(join(dir, "photos"));
+    for (const [name, bytes] of Object.entries(files)) await writeFile(join(dir, "photos", name), bytes);
+    return { dir, photos: join(dir, "photos") };
+  }
+  const acts = (...photos) => photos.map((photo, i) => ({ name: `TESTER_${i}`, ...(photo && { photo }) }));
+  async function problems(lineup, dir) {
+    const err = await loadPhotos(lineup, dir).then(() => assert.fail("loadPhotos accepted it"), (e) => e);
+    assert.ok(err instanceof ProgramError, String(err));
+    return err.errors;
+  }
+
+  test("adds the photo's own bytes as a data URL and leaves other acts alone", async () => {
+    const { photos } = await content({ "a.jpg": JPEG });
+    const lineup = acts("a.jpg", undefined);
+    assert.deepEqual(await loadPhotos(lineup, photos), [
+      { ...lineup[0], photoUrl: `data:image/jpeg;base64,${JPEG.toString("base64")}` },
+      lineup[1],
+    ]);
+  });
+
+  test("a missing photo is reported with its place in the lineup", async () => {
+    const { photos } = await content({ "a.jpg": JPEG });
+    assert.deepEqual(await problems(acts("a.jpg", undefined, "b.jpg"), photos), [
+      `program.json lineup[2].photo: file not found at ${join(photos, "b.jpg")}`,
+    ]);
+  });
+
+  test("a file name that differs only in case is not found, on Windows too (RF1)", async () => {
+    const { photos } = await content({ "KANE.JPG": JPEG });
+    assert.deepEqual(await problems(acts("kane.jpg"), photos), [
+      `program.json lineup[0].photo: file not found at ${join(photos, "kane.jpg")}`,
+    ]);
+  });
+
+  test("every bad photo gets its own line (RF4)", async () => {
+    const { photos } = await content({
+      "png.jpg": Buffer.from([0x89, 0x50, 0x4e, 0x47]),
+      "exif.jpg": EXIF,
+      "xmp.jpg": XMP,
+      "big.jpg": Buffer.concat([JPEG, Buffer.alloc(65_537 - JPEG.length)]),
+    });
+    await mkdir(join(photos, "folder.jpg"));
+    const lineup = acts("png.jpg", "exif.jpg", "xmp.jpg", "big.jpg", "folder.jpg", "none.jpg");
+    const at = (i) => `program.json lineup[${i}].photo:`;
+    assert.deepEqual(await problems(lineup, photos), [
+      `${at(0)} png.jpg is not a JPEG image`,
+      `${at(1)} exif.jpg ${METADATA}`,
+      `${at(2)} xmp.jpg ${METADATA}`,
+      `${at(3)} big.jpg is larger than 64 KB (65537 bytes); resize it to about 256x256`,
+      `${at(4)} cannot read ${join(photos, "folder.jpg")} (EISDIR)`,
+      `${at(5)} file not found at ${join(photos, "none.jpg")}`,
+    ]);
+  });
+
+  test("a photo of exactly 64 KB is accepted", async () => {
+    const { photos } = await content({ "a.jpg": Buffer.concat([JPEG, Buffer.alloc(65_536 - JPEG.length)]) });
+    assert.equal((await loadPhotos(acts("a.jpg"), photos)).length, 1);
+  });
+
+  test("photoFiles lists the folder in order, and a missing folder as empty (RF5)", async () => {
+    const { dir, photos } = await content({ "b.jpg": JPEG, "a.jpg": JPEG });
+    assert.deepEqual(await photoFiles(photos), ["a.jpg", "b.jpg"]);
+    assert.deepEqual(await photoFiles(join(dir, "nope")), []);
+  });
+
+  test("build() reads photos/ next to program.json and keeps the old output when one is bad (RF3)", async () => {
+    const { dir, photos } = await content({ "a.jpg": EXIF });
+    const [eventPath, programPath, outDir] = ["event.json", "program.json", "out"].map((n) => join(dir, n));
+    await writeFile(eventPath, JSON.stringify(EVENT));
+    await writeFile(programPath, JSON.stringify(program({ lineup: acts("a.jpg", "b.jpg") })));
+    await mkdir(outDir);
+    await writeFile(join(outDir, "index.html"), "old");
+    await assert.rejects(build({ eventPath, programPath, outDir }), (err) => {
+      assert.ok(err instanceof ProgramError, String(err));
+      assert.deepEqual(err.errors, [
+        `program.json lineup[0].photo: a.jpg ${METADATA}`,
+        `program.json lineup[1].photo: file not found at ${join(photos, "b.jpg")}`,
+      ]);
+      return true;
+    });
+    assert.equal(await readFile(join(outDir, "index.html"), "utf8"), "old");
   });
 });
