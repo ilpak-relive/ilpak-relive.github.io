@@ -457,6 +457,13 @@ test("theme: the page number is hidden", async () => {
   assert.deepEqual(rules.map((r) => [r.selector.trim(), r.body.trim()]), [[".pageno", "display: none;"]]);
 });
 
+test("theme: NEXT shows only when every step is out and a slide follows (show-next-slide-cue)", async () => {
+  const rules = cssRules(await readFile(repoPath("src/deck-theme.css"), "utf8")).filter((r) => r.body.includes("NEXT"));
+  // Alone in its rule: a browser without :has() drops the whole rule, so nothing else may share it.
+  assert.deepEqual(rules.map((r) => r.selector), [".slide:not(:has(.step:not(.shown)), :last-child)::after"]);
+  assert.match(rules[0].body, /content: "NEXT ▶";/);
+});
+
 test("page: head has noindex and its own title and address", () => {
   const html = site.pages.rewind;
   const title = "REWIND // ILPAK Re:LIVE 2026";

@@ -69,6 +69,13 @@ img.title-logo { box-shadow: 0 0 0 2px #65AD79; }
 .bar-fill { border-radius: 0; background: #65AD79; }
 .bar-row:first-child .bar-fill { background: #70FF9D; }
 
+/* cue: every step is out, so the next press leaves this slide (show-next-slide-cue).
+   Keep it a rule of its own: a browser without :has() drops the whole rule. */
+.slide:not(:has(.step:not(.shown)), :last-child)::after {
+  content: "NEXT ▶"; position: absolute; right: 40px; bottom: 22px; padding: 0 14px;
+  background: #70FF9D; color: #030E0A; font: 700 24px/36px "IBM Plex Mono", "Malgun Gothic", monospace;
+}
+
 /* LINE chat room: the only place with colors from outside the site palette.
    The site's window bar on top, LINE's dark mode inside. Nothing the deck does not say is added: no times, no read counts. */
 .chat-room {
